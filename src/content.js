@@ -1,0 +1,34 @@
+export const defaults = {
+  id: {
+    heroTitle: 'Software yang menyambungkan.',
+    heroLead: 'Aplikasi web dan integrasi sistem untuk tim yang ingin bekerja lebih selaras.',
+    servicesTitle: 'Sistem yang bekerja bersama.',
+    servicesIntro: 'Dari aplikasi sehari-hari sampai jalur data di belakangnya.',
+    services: [
+      { title: 'Aplikasi web', description: 'Portal dan alat kerja internal yang mengikuti alur tim.' },
+      { title: 'API & integrasi', description: 'Hubungkan aplikasi lama dan baru lewat kontrak data yang jelas.' },
+      { title: 'Otomasi alur kerja', description: 'Kurangi input berulang dan pantau proses yang berjalan.' },
+    ],
+  },
+  en: {
+    heroTitle: 'Software that connects.',
+    heroLead: 'Web applications and system integrations for teams that work better together.',
+    servicesTitle: 'Systems that work together.',
+    servicesIntro: 'From everyday applications to the data flows behind them.',
+    services: [
+      { title: 'Web applications', description: 'Portals and internal tools shaped around your team’s workflow.' },
+      { title: 'API & integration', description: 'Connect existing and new applications through clear data contracts.' },
+      { title: 'Workflow automation', description: 'Reduce repeated input and keep track of ongoing processes.' },
+    ],
+  },
+  showcase: [],
+};
+
+export const labels = {
+  id: {
+    skip: 'Lewati ke konten', menu: 'Menu', close: 'Tutup', work: 'Showcase', services: 'Layanan', contact: 'Kontak', explore: 'Jelajahi layanan', scroll: 'Gulir ke bawah', next: 'Berikutnya', previous: 'Sebelumnya', projects: 'Showcase', empty: 'Showcase akan ditambahkan setelah proyek siap dipublikasikan.', projectImage: 'Gambar proyek', noImage: 'Gambar belum tersedia', contactTitle: 'Mari bicara.', contactText: 'Kanal kontak belum tersedia.', back: 'Kembali ke atas', unavailable: 'Konten terbaru belum bisa dimuat. Menampilkan informasi awal.', retry: 'Coba lagi', demo: 'Dari kasir ke web.', demoText: 'Satu barang terjual di kasir. Lihat apa yang terjadi dengan stok di web.', simulate: 'Simulasikan penjualan', reset: 'Reset demo', stock: 'Simulasi stok', connected: 'Dengan integrasi', cashier: 'Kasir', api: 'API', web: 'Web', unit: 'unit', ready: 'Siap', sent: 'Terkirim', disconnected: 'Tanpa integrasi', manual: 'Perlu update manual', stale: 'Belum diperbarui', liveSold: 'Satu unit terjual. Stok kasir dan web menjadi 11 lewat API. Tanpa integrasi stok web masih 12.', liveReady: 'Demo siap. Stok awal 12 unit di kasir dan web.',
+  },
+  en: {
+    skip: 'Skip to content', menu: 'Menu', close: 'Close', work: 'Showcase', services: 'Services', contact: 'Contact', explore: 'Explore services', scroll: 'Scroll down', next: 'Next', previous: 'Previous', projects: 'Showcase', empty: 'Projects will appear here when they are ready to publish.', projectImage: 'Project image', noImage: 'Image not available', contactTitle: 'Let’s talk.', contactText: 'Contact details are not available yet.', back: 'Back to top', unavailable: 'Latest content could not be loaded. Showing the default information.', retry: 'Try again', demo: 'From register to web.', demoText: 'One item is sold at the register. See what happens to the online stock.', simulate: 'Simulate a sale', reset: 'Reset demo', stock: 'Stock simulation', connected: 'With integration', cashier: 'Register', api: 'API', web: 'Web', unit: 'units', ready: 'Ready', sent: 'Sent', disconnected: 'Without integration', manual: 'Requires manual update', stale: 'Not updated', liveSold: 'One unit sold. Register and website stock are 11 through the API. Without integration, web stock stays at 12.', liveReady: 'Demo ready. Initial stock is 12 at the register and website.',
+  },
+};

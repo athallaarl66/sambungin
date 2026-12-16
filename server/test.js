@@ -1,0 +1,128 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import sharp from 'sharp';
+import { connect } from '@tidbcloud/serverless';
+import { dbUrl } from './db.js';
+
+const source = process.env;
+const testEnv = { ...source, DB_DATABASE: `${source.DB_DATABASE}_test`, CMS_USERNAME: 'tester', CMS_PASSWORD: 'synthetic-test-password', CMS_PORT: '18787', ALLOWED_ORIGINS: 'http://localhost:5173' };
+delete testEnv.NODE_TEST_CONTEXT;
+
+const migrated = spawnSync(process.execPath, ['--env-file=.env', 'server/migrate.js'], { env: testEnv, encoding: 'utf8' });
+if (migrated.status !== 0) throw new Error(`migrate failed: ${migrated.stderr}`);
+
+const admin = connect({ url: dbUrl({ ...testEnv, DB_DATABASE: source.DB_DATABASE }) });
+await admin.execute(`CREATE DATABASE IF NOT EXISTS \`${testEnv.DB_DATABASE}\``);
+const conn = connect({ url: dbUrl(testEnv) });
+for (const table of ['site_content', 'site_assets', 'cms_sessions', 'cms_login_attempts']) await conn.execute(`DELETE FROM ${table}`);
+
+const base = 'http://localhost:18787';
+const origin = 'http://localhost:5173';
+const child = spawn(process.execPath, ['--env-file=.env', 'server/index.js'], { env: testEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverLog = '';
+child.stderr.on('data', (chunk) => { serverLog += chunk; });
+
+try {
+  await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error(`Server exited: ${serverLog}`); }), new Promise((_, reject) => setTimeout(() => reject(new Error('Server startup timed out')), 8000))]);
+
+  let cookie = '', csrf = '';
+  async function request(route, method = 'GET', data, headers = {}) {
+    const res = await fetch(base + route, {
+      method,
+      headers: { origin, ...(cookie && { cookie }), ...(csrf && { 'x-csrf-token': csrf }), ...(data !== undefined && { 'content-type': 'application/json' }), ...headers },
+      ...(data !== undefined && { body: JSON.stringify(data) }),
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    return { status: res.status, body: await res.json(), headers: res.headers };
+  }
+
+  await test('CMS contract: session, login, content versioning, uploads', async () => {
+    const initial = await request('/api/content');
+    assert.equal(initial.status, 200);
+    assert.deepEqual(initial.body.showcase, []);
+    const version = initial.headers.get('etag');
+    assert.match(version, /^"[a-f0-9]{64}"$/);
+
+    const sess = await request('/api/session');
+    assert.equal(sess.body.authenticated, false);
+    csrf = sess.body.csrfToken;
+    assert.match(sess.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
+    assert.equal(sess.headers.get('access-control-allow-origin'), null);
+
+    assert.equal((await request('/api/content', 'PUT', initial.body)).status, 401);
+    assert.equal((await request('/api/content', 'PUT', initial.body, { 'x-csrf-token': 'wrong' })).status, 403);
+    assert.equal((await request('/api/login', 'POST', { username: 'tester', password: 'wrong' })).status, 401);
+    assert.equal((await request('/api/login', 'POST', { username: 'tester', password: 'synthetic-test-password' }, { 'x-csrf-token': 'wrong' })).status, 403);
+    assert.equal((await request('/api/login', 'POST', { username: 'tester', password: 'synthetic-test-password' }, { origin: 'http://evil.localhost:5173' })).status, 403);
+
+    const oldCookie = cookie;
+    const login = await request('/api/login', 'POST', { username: 'tester', password: 'synthetic-test-password' });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.authenticated, true);
+    assert.notEqual(cookie, oldCookie);
+    csrf = login.body.csrfToken;
+
+    async function multipart(bytes, type, name = 'image') {
+      const form = new FormData();
+      form.append(name, new Blob([bytes], { type }), 'fixture');
+      return fetch(`${base}/api/upload`, { method: 'POST', headers: { origin, cookie, 'x-csrf-token': csrf }, body: form });
+    }
+
+    const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'red' } }).png().toBuffer();
+    const uploaded = await multipart(png, 'image/png');
+    assert.equal(uploaded.status, 201);
+    const { url } = await uploaded.json();
+    assert.match(url, /^\/uploads\/[a-f0-9]{64}\.png$/);
+    const served = await fetch(base + url);
+    assert.equal(served.status, 200);
+    assert.equal(served.headers.get('content-type'), 'image/png');
+    assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await sharp(Buffer.from(await served.arrayBuffer())).metadata()).width, 2);
+
+    for (const format of ['jpeg', 'webp']) {
+      const image = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'blue' } }).toFormat(format).toBuffer();
+      assert.equal((await multipart(image, `image/${format}`)).status, 201, format);
+    }
+    assert.equal((await multipart(Buffer.from('not an image'), 'image/png')).status, 422);
+    assert.equal((await multipart(png, 'image/svg+xml')).status, 422);
+    assert.equal((await multipart(png, 'image/png', 'wrong')).status, 422);
+    assert.equal((await multipart(Buffer.alloc(5 * 1024 * 1024 + 1), 'image/png')).status, 413);
+    assert.equal((await multipart(png, 'image/png', 'image') && await (async () => {
+      const form = new FormData(); form.append('image', new Blob([png], { type: 'image/png' }), 'x');
+      return fetch(`${base}/api/upload`, { method: 'POST', headers: { origin, cookie, 'x-csrf-token': 'wrong' }, body: form });
+    })()).status, 403);
+    assert.equal((await fetch(base + '/uploads/%2e%2e/secret')).status, 404);
+
+    const invalid = structuredClone(initial.body);
+    invalid.showcase.push({ id: 'x', image: '/uploads/../../secret', year: '2026', idText: { title: '', caption: '' }, enText: { title: '', caption: '' } });
+    assert.equal((await request('/api/content', 'PUT', invalid, { 'if-match': version })).status, 422);
+
+    const next = structuredClone(initial.body);
+    next.id.heroTitle = 'Saved';
+    const saved = await request('/api/content', 'PUT', next, { 'if-match': version });
+    assert.equal(saved.status, 200);
+    const savedVersion = saved.headers.get('etag');
+    assert.notEqual(savedVersion, version);
+    assert.equal((await request('/api/content')).body.id.heroTitle, 'Saved');
+    assert.equal((await request('/api/content', 'PUT', next, { 'if-match': version })).status, 412);
+    assert.equal((await request('/api/content', 'PUT', next)).status, 428);
+
+    const current = await request('/api/content');
+    const etag = current.headers.get('etag');
+    const first = structuredClone(current.body); first.id.heroTitle = 'Editor A';
+    const second = structuredClone(current.body); second.id.heroTitle = 'Editor B';
+    const results = await Promise.all([first, second].map((content) => request('/api/content', 'PUT', content, { 'if-match': etag })));
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 412]);
+    assert.ok(['Editor A', 'Editor B'].includes((await request('/api/content')).body.id.heroTitle));
+
+    assert.equal((await request('/api/logout', 'POST')).status, 200);
+    assert.equal((await request('/api/content', 'PUT', current.body, { 'if-match': etag })).status, 403);
+  });
+} finally {
+  child.kill();
+  await once(child, 'exit').catch(() => {});
+  for (const table of ['site_content', 'site_assets', 'cms_sessions', 'cms_login_attempts']) await conn.execute(`DELETE FROM ${table}`).catch(() => {});
+}

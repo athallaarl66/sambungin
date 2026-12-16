@@ -1,0 +1,9 @@
+name = "sambung"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+[vars]
+ALLOWED_ORIGINS = ""
+
+# Secrets are set with `npx wrangler pages secret put <NAME> --project-name sambung`
+# DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_DATABASE, CMS_USERNAME, CMS_PASSWORD

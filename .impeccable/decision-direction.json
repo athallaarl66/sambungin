@@ -1,0 +1,86 @@
+{
+  "title": "Arah homepage Sambung",
+  "question": "Komposisi mana yang dipakai untuk rebuild? Font dan aset yang kamu tentukan tetap sama.",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "label": "Systems editorial",
+      "kicker": "ARAH UTAMA",
+      "lineage": "Palantir, Focus Industries, Telemyr, NEUV",
+      "thesis": "Satu adegan sistem besar, lalu penjelasan teknis yang tenang.",
+      "palette": ["#0b0e10", "#eceee8", "#8d9995", "#81d8d0"],
+      "materials": ["editorial serif", "technical grid", "local logo artwork"],
+      "viewport": "Gloock besar dan simbol Sambung membentuk satu komposisi penuh; penjelasan dan aksi berada di bawahnya, bukan di kotak terpisah.",
+      "risk": "Terlalu kosong jika demo dan ritme konten tidak cukup kuat.",
+      "raised": [
+        {"from": "Orizuru", "raise": "Demo bergerak sebagai satu rangkaian langkah yang jelas, bukan efek terpisah."},
+        {"from": "Darkroom", "raise": "Satu reveal terkontrol; tidak ada animasi berulang di setiap section."}
+      ],
+      "wireframe": {"cols": 12, "rows": 10, "regions": [
+        {"label": "brand + nav", "x": 0, "y": 0, "w": 12, "h": 1},
+        {"label": "display + symbol", "x": 0, "y": 1, "w": 12, "h": 6, "accent": true},
+        {"label": "lead + action", "x": 0, "y": 7, "w": 7, "h": 2},
+        {"label": "technical index", "x": 8, "y": 7, "w": 4, "h": 2}
+      ]}
+    },
+    {
+      "id": "challenger-cloud",
+      "kind": "challenger",
+      "catalogId": "dream-surreal-impossible-worlds-cloud-quarry",
+      "label": "Cloud quarry",
+      "verdict": "declined",
+      "lineage": "surreal cloud architecture",
+      "thesis": "Sistem divisualkan sebagai blok awan yang dipotong dan disusun.",
+      "palette": ["#e9f1f4", "#75b9e8", "#59636d"],
+      "materials": ["volumetric cloud", "industrial measurements"],
+      "viewport": "Balok awan raksasa dengan label sistem.",
+      "case": "Kurang cocok dengan aset logo lokal dan referensi editorial yang sudah dipilih.",
+      "kept": "Skala visual yang berani, diterjemahkan lewat simbol Sambung.",
+      "risk": "Berubah menjadi gimmick visual dan mengaburkan layanan."
+    },
+    {
+      "id": "challenger-orizuru",
+      "kind": "challenger",
+      "catalogId": "paper-folds-pleats-deployable-orizuru-crane-sequence",
+      "label": "Fold sequence",
+      "verdict": "declined",
+      "lineage": "orizuru fold diagrams",
+      "thesis": "Integrasi ditunjukkan sebagai urutan lipatan yang berubah bentuk.",
+      "palette": ["#b63826", "#efe4d1", "#1e2424"],
+      "materials": ["paper", "numbered steps"],
+      "viewport": "Diagram langkah besar dengan margin bernomor.",
+      "case": "Urutannya berguna, tetapi material kertas dan warna vermilion bertentangan dengan identitas.",
+      "kept": "Satu rangkaian langkah yang dapat diulang dengan jelas.",
+      "risk": "Terlalu metaforis untuk kebutuhan integrasi software."
+    },
+    {
+      "id": "challenger-darkroom",
+      "kind": "challenger",
+      "catalogId": "signals-instruments-darkroom-safelight-bay",
+      "label": "Darkroom reveal",
+      "verdict": "declined",
+      "lineage": "photographic darkroom",
+      "thesis": "Sistem muncul perlahan seperti foto yang sedang dicetak.",
+      "palette": ["#25170d", "#c8873b", "#d8d3c8"],
+      "materials": ["amber light", "timed emergence"],
+      "viewport": "Satu bidang gelap dengan gambar yang muncul bertahap.",
+      "case": "Tidak sesuai warna dan aset yang dipilih, tetapi disiplin reveal-nya berguna.",
+      "kept": "Satu momen reveal yang berhenti setelah selesai.",
+      "risk": "Animasi lambat dapat menunda pemahaman isi."
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "buildPath": {"value": "code"},
+  "canon": true,
+  "canonCard": {
+    "kind": "canon",
+    "label": "Software studio standar",
+    "thesis": "Hero, tiga layanan, dan kontak dengan kualitas rapi.",
+    "palette": ["#111617", "#f3f4ec", "#81d8d0"],
+    "materials": ["clean grid", "flat surfaces"],
+    "viewport": "Headline kiri, logo kanan, CTA di bawah.",
+    "risk": "Susunan yang sudah ditolak karena terasa generik."
+  },
+  "steer": true
+}

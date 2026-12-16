@@ -1,0 +1,47 @@
+/* shadcn/ui New York registry: Button, Input, Textarea; JSX-adapted.
+   https://ui.shadcn.com/docs/components — CMS CSS replaces Tailwind utilities. */
+.cms { max-width: 72rem; padding-block: 1.5rem 6rem; }
+.cms-header { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid var(--rule); padding-bottom: 1rem; margin-bottom: 4rem; }
+.cms-header a { font-weight: 700; letter-spacing: .1em; text-decoration: none; }
+.cms-header span { color: var(--muted); font-size: .875rem; }
+.cms-header .cms-link { margin-left: auto; }
+.cms h1 { font-size: var(--h1); }
+.cms h2 { font-size: var(--h2); }
+.cms h3 { font-size: var(--h3); }
+.cms p { color: var(--muted); }
+.cms-login { max-width: 28rem; margin: 5rem auto; }
+.cms-login form { margin-top: 2rem; }
+.cms button { min-height: 44px; padding: .65rem 1rem; background: transparent; border: 1px solid var(--rule); color: var(--white); cursor: pointer; }
+.cms button:hover:not(:disabled), .cms button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.cms button:disabled { opacity: .5; cursor: not-allowed; }
+.cms .cms-primary { color: var(--ground); background: var(--white); border-color: var(--white); font-weight: 600; }
+.cms .cms-primary:hover:not(:disabled) { color: var(--ground); background: var(--accent); border-color: var(--accent); }
+.cms-field { display: grid; gap: .4rem; margin-block: 1rem; }
+.cms-field span { font-size: .875rem; font-weight: 600; }
+.cms input, .cms textarea { width: 100%; min-height: 44px; padding: .65rem .75rem; border: 1px solid #71817e; background: #171e20; color: var(--white); font: inherit; }
+.cms textarea { min-height: 7rem; resize: vertical; }
+.cms input[type='file'] { padding: .5rem; }
+.cms-title, .cms-section-heading, .cms-project-heading { display: flex; gap: 1rem; align-items: start; justify-content: space-between; flex-wrap: wrap; }
+.cms-tabs { display: flex; gap: .5rem; margin-top: 2rem; }
+.cms-section { border-top: 1px solid var(--rule); margin-top: 2.5rem; padding-top: 2rem; }
+.cms-service, .cms-project { border-top: 1px solid var(--rule); padding-top: 1.25rem; margin-top: 1.25rem; }
+.cms-editor-fields { min-width: 0; border: 0; padding: 0; margin: 0; }
+.cms-project fieldset { border: 0; padding: 0; margin: 2rem 0; }
+.cms-project legend { font-weight: 700; }
+.cms-preview { display: block; max-width: min(100%, 28rem); max-height: 18rem; margin-block: 1rem; object-fit: contain; }
+.cms .cms-error { color: #ffb6ae; margin-block: 1rem; }
+.cms .cms-notice { color: var(--accent); margin-block: 1rem; }
+.cms-login { max-width: 30rem; padding: clamp(1.5rem, 4vw, 2.5rem); border: 1px solid var(--rule); background: #131a1c; }
+.cms button, .cms input, .cms textarea { border-radius: .25rem; }
+.cms button { font: inherit; border-color: #71817e; }
+.cms button:focus-visible, .cms input:focus-visible, .cms textarea:focus-visible, .cms a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.cms-field { gap: .5rem; margin-block: 1.25rem; }
+.cms input, .cms textarea { min-width: 0; padding: .75rem; }
+.cms input[type='file']::file-selector-button { margin-right: .75rem; padding: .4rem .65rem; border: 0; border-radius: .2rem; background: #e6eae5; color: #101617; cursor: pointer; }
+.cms-title p, .cms-section-heading p { max-width: 55ch; margin-top: .5rem; }
+.cms-tabs { padding-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+.cms-section > h3 { margin-top: 2.5rem; }
+.cms-project { padding: 1.5rem; border: 1px solid var(--rule); background: #131a1c; }
+.cms-project fieldset { min-width: 0; }
+.cms ::selection { background: #81d8d0; color: #0c1012; }
+@media(max-width: 42rem) { .cms-header { margin-bottom: 2rem; } .cms-login { margin-block: 2.5rem; } .cms-title > .cms-primary { width: 100%; } .cms-project { padding: 1rem; } }
