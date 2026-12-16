@@ -1,6 +1,7 @@
 name = "sambungin"
 compatibility_date = "2026-12-01"
 main = "worker/index.js"
+keep_vars = true
 
 [build]
 command = "npm run build"
