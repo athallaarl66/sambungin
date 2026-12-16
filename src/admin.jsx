@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
@@ -75,6 +75,104 @@ function StackInput({ value, onChange }) {
   </div>;
 }
 
+const CROP_W = 800;
+const CROP_H = 500;
+
+function clampOffset(img, zoom, offset) {
+  const scale = Math.max(CROP_W / img.naturalWidth, CROP_H / img.naturalHeight) * zoom;
+  const maxX = Math.max(0, (img.naturalWidth * scale - CROP_W) / 2);
+  const maxY = Math.max(0, (img.naturalHeight * scale - CROP_H) / 2);
+  return { x: Math.max(-maxX, Math.min(maxX, offset.x)), y: Math.max(-maxY, Math.min(maxY, offset.y)) };
+}
+
+function paintCrop(canvas, img, zoom, offset, factor = 1) {
+  const width = CROP_W * factor;
+  const height = CROP_H * factor;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight) * zoom;
+  const dw = img.naturalWidth * scale;
+  const dh = img.naturalHeight * scale;
+  const maxX = Math.max(0, (dw - width) / 2);
+  const maxY = Math.max(0, (dh - height) / 2);
+  const ox = Math.max(-maxX, Math.min(maxX, offset.x * factor));
+  const oy = Math.max(-maxY, Math.min(maxY, offset.y * factor));
+  ctx.fillStyle = '#0c1012';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, (width - dw) / 2 + ox, (height - dh) / 2 + oy, dw, dh);
+}
+
+function ImageCropDialog({ url, busy, onCancel, onApply }) {
+  const canvasRef = useRef(null);
+  const imgRef = useRef(null);
+  const dragRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => { imgRef.current = img; setReady(true); };
+    img.onerror = () => { onCancel(); };
+    img.src = url;
+    return () => { imgRef.current = null; };
+  }, [url]);
+
+  useEffect(() => {
+    if (ready && canvasRef.current && imgRef.current) paintCrop(canvasRef.current, imgRef.current, zoom, offset);
+  }, [ready, zoom, offset]);
+
+  useEffect(() => {
+    const onKey = (event) => { if (event.key === 'Escape' && !busy) onCancel(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onCancel]);
+
+  function setZoomClamped(next) {
+    setZoom(next);
+    if (imgRef.current) setOffset((prev) => clampOffset(imgRef.current, next, prev));
+  }
+
+  function onPointerDown(event) {
+    if (!ready) return;
+    dragRef.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  function onPointerMove(event) {
+    if (!dragRef.current || !imgRef.current || !canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const factor = CROP_W / Math.max(rect.width, 1);
+    const next = { x: dragRef.current.ox + (event.clientX - dragRef.current.x) * factor, y: dragRef.current.oy + (event.clientY - dragRef.current.y) * factor };
+    setOffset(clampOffset(imgRef.current, zoom, next));
+  }
+  function onPointerUp() { dragRef.current = null; }
+
+  function apply() {
+    if (!imgRef.current) return;
+    const out = document.createElement('canvas');
+    paintCrop(out, imgRef.current, zoom, offset, 2);
+    out.toBlob((blob) => { if (blob) onApply(blob); }, 'image/jpeg', 0.9);
+  }
+
+  return <div className="cms-crop-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
+    <div className="cms-crop-dialog" role="dialog" aria-modal="true" aria-label="Crop gambar proyek">
+      <h2>Crop gambar</h2>
+      <p className="cms-hint">Seret gambar untuk mengatur posisi, geser zoom untuk memperbesar. Rasio 16:10 mengikuti kartu showcase.</p>
+      <div className="cms-crop-frame">
+        <canvas ref={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} aria-label="Pratinjau crop" />
+      </div>
+      <div className="cms-crop-controls">
+        <label><span>Zoom</span><input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => setZoomClamped(Number(event.target.value))} /></label>
+      </div>
+      <div className="cms-crop-actions">
+        <Button type="button" onClick={onCancel} disabled={busy}>Batal</Button>
+        <Button type="button" className="cms-primary" onClick={apply} disabled={!ready || busy}>{busy ? 'Mengunggah…' : 'Gunakan gambar'}</Button>
+      </div>
+    </div>
+  </div>;
+}
+
 export default function Admin() {
   const [session, setSession] = useState(null);
   const [data, setData] = useState(null);
@@ -89,6 +187,7 @@ export default function Admin() {
   const [dirty, setDirty] = useState(false);
   const [users, setUsers] = useState([]);
   const [account, setAccount] = useState({ username: '', password: '', role: 'editor' });
+  const [crop, setCrop] = useState(null);
 
   async function boot() {
     setLoading(true); setError('');
@@ -154,19 +253,49 @@ export default function Admin() {
     } finally { setBusy(false); }
   }
 
-  async function upload(event, id) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { setError('Pilih PNG, JPEG, atau WebP maksimal 5 MB.'); return; }
+  async function uploadFile(file, id) {
     setBusy(true); setError(''); setNotice('');
     try {
       const form = new FormData(); form.append('image', file);
       const result = await request('/api/upload', { method: 'POST', headers: { 'X-CSRF-Token': session.csrfToken }, body: form });
       update((next) => { const item = next.showcase.find((entry) => entry.id === id); if (item) item.image = result.url; });
       setNotice('Gambar diunggah. Simpan perubahan untuk menampilkannya.');
-    } catch (e) { if (!([401, 403].includes(e.status) && await recoverSession())) setError(errorMessage(e)); }
+      return true;
+    } catch (e) { if (!([401, 403].includes(e.status) && await recoverSession())) setError(errorMessage(e)); return false; }
     finally { setBusy(false); }
+  }
+
+  function chooseImage(event, id) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { setError('Pilih PNG, JPEG, atau WebP maksimal 5 MB.'); return; }
+    setError(''); setNotice('');
+    setCrop({ id, url: URL.createObjectURL(file) });
+  }
+
+  async function chooseExistingImage(item) {
+    setError(''); setNotice('');
+    try {
+      const response = await fetch(item.image, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('fetch');
+      const blob = await response.blob();
+      const file = new File([blob], 'existing', { type: blob.type || 'image/png' });
+      setCrop({ id: item.id, url: URL.createObjectURL(file) });
+    } catch { setError('Gambar tidak bisa dimuat untuk di-crop.'); }
+  }
+
+  function closeCrop() {
+    if (crop?.url) URL.revokeObjectURL(crop.url);
+    setCrop(null);
+  }
+
+  async function applyCrop(blob) {
+    if (!crop) return;
+    if (blob.size > 5 * 1024 * 1024) { setError('Hasil crop lebih dari 5 MB. Coba zoom lebih kecil.'); return; }
+    const file = new File([blob], `crop-${Date.now()}.jpg`, { type: 'image/jpeg' });
+    const ok = await uploadFile(file, crop.id);
+    if (ok) closeCrop();
   }
 
   async function createAccount(event) {
@@ -290,8 +419,11 @@ export default function Admin() {
                 <div className="cms-project-media">
                   {item.image ? <img src={item.image} alt="" className="cms-preview" /> : <div className="cms-preview cms-preview-empty">Belum ada gambar</div>}
                   <div>
-                    <label className="cms-field"><span>Gambar proyek · PNG, JPEG, WebP maks 5 MB</span><Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => upload(event, item.id)} /></label>
-                    {item.image && <Button type="button" onClick={() => update((next) => { next.showcase[index].image = ''; })} disabled={busy}>Hapus gambar</Button>}
+                    <label className="cms-field"><span>Gambar proyek · PNG, JPEG, WebP maks 5 MB</span><Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseImage(event, item.id)} /></label>
+                    {item.image && <div className="cms-media-actions">
+                      <Button type="button" onClick={() => chooseExistingImage(item)} disabled={busy}>Crop ulang</Button>
+                      <Button type="button" onClick={() => update((next) => { next.showcase[index].image = ''; })} disabled={busy}>Hapus gambar</Button>
+                    </div>}
                   </div>
                 </div>
                 <label className="cms-field"><span>Tahun / label singkat</span><Input value={item.year} maxLength={20} placeholder="2025" onChange={(e) => update((next) => { next.showcase[index].year = e.target.value; })} /></label>
@@ -309,5 +441,6 @@ export default function Admin() {
         </form>}
       </div>
     </div>
+    {crop && <ImageCropDialog url={crop.url} busy={busy} onCancel={closeCrop} onApply={applyCrop} />}
   </main>;
 }

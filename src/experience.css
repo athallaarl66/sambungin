@@ -532,7 +532,7 @@ html { scroll-padding-top: 4rem; }
 /* Showcase slider */
 .showcase-slider { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .showcase-morph {
-  height: clamp(17rem, 46vw, 33rem);
+  height: clamp(14rem, 36vw, 27rem);
   border-radius: 4px;
   background: #0c1012;
 }
@@ -585,5 +585,5 @@ html { scroll-padding-top: 4rem; }
   letter-spacing: 0.01em;
 }
 @media (max-width: 42rem) {
-  .showcase-morph { height: clamp(14rem, 58vw, 20rem); }
+  .showcase-morph { height: clamp(12rem, 52vw, 16rem); }
 }

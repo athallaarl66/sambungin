@@ -222,12 +222,12 @@ function Showcase({ projects }) {
             className="showcase-morph"
             items={slides}
             transition="melt"
-            duration={1.05}
-            intensity={0.5}
-            aberration={0.3}
-            drift={0.35}
+            duration={0.8}
+            intensity={0.25}
+            aberration={0.08}
+            drift={0.12}
             autoplay={slides.length > 1}
-            autoplayDelay={5}
+            autoplayDelay={6}
             loop
             showCaptions={false}
             showControls={slides.length > 1}
