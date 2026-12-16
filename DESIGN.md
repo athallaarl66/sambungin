@@ -28,5 +28,7 @@ Systems Editorial. One industrial scene introduces the brand; an interactive wor
 ## Layout and behavior
 
 - Desktop pairs the offer with the original symbol. Mobile keeps the offer first, followed by the symbol, and uses a labeled menu disclosure.
-- Motion is bounded: the hero identity sharpens on entry, then a signal moves on demo activation. Reduced motion removes movement without hiding content or results.
+- The hero visual is the first showcase project image when one is uploaded in the CMS, otherwise `signal-study.webp` framed as a bordered plate.
+- Contact CTA points to `mailto:athallaarli@gmail.com`; the CMS content still holds the editable copy.
+- Motion is bounded: the hero identity sharpens on entry, then a signal moves on demo activation, and the stock pipeline responds to scroll position with a parallax plate. Reduced motion removes movement without hiding content or results.
 - Demo stock values are illustrative. Do not present them as commercial outcomes. Do not publish a contact link until a real destination is supplied.

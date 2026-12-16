@@ -1,0 +1,18 @@
+# Sambung
+
+> Sambung builds web applications, REST APIs, system integrations, and workflow automation so teams can work across systems without re-entering data. Company profile site in Indonesian and English.
+
+Contact: athallaarli@gmail.com
+Founder: Athalla Arli
+Repository: https://github.com/athallaarl66/sambungin
+
+## Services
+
+- Web applications: portals and internal tools shaped around the team workflow.
+- API and integration: connect existing and new applications through clear data contracts.
+- Workflow automation: reduce repeated input and monitor running processes.
+
+## Notes
+
+- The stock simulation on the site (register to web) is an illustrative demo, not a client project or real integration.
+- Site supports Indonesian (default) and English via the language switch.

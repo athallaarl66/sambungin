@@ -59,6 +59,22 @@ npm run deploy
 
 Local Pages runtime: `npx wrangler pages dev` with `.dev.vars` holding the same keys.
 
+## CI/CD (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs on push and PR to `main`:
+
+1. `npm ci`, `npm run build`, compile Pages Functions, and run CMS tests when DB secrets exist.
+2. On push to `main`, deploy `dist` to Cloudflare Pages project `sambung`.
+
+Add repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, plus the same
+`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` used by the CMS.
+
+## AI and search discovery
+
+- `/robots.txt` allows search and AI crawlers, blocks `/admin`.
+- `/llms.txt` summarises the site for language models.
+- `index.html` carries description, Open Graph, Twitter tags, JSON-LD (`ProfessionalService`, `WebSite`), and a `<noscript>` fallback.
+
 ## Limits
 
 - Image checks verify signature, container structure and dimensions; pixels are not decoded on Workers.

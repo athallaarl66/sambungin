@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { animate } from 'motion';
+import { motion, useScroll, useTransform } from 'motion/react';
 import BlurText from './components/BlurText.jsx';
 import symbol from '../web-assets/sambung-symbol-dark.png';
+import study from '../web-assets/signal-study.webp';
 import { defaults, labels } from './content.js';
 import './editorial.css';
 import './experience.css';
+
+const CONTACT_EMAIL = 'athallaarli@gmail.com';
+const contactHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Proyek baru bersama Sambung')}`;
 
 const LanguageContext = React.createContext(null);
 const ContentContext = React.createContext(null);
@@ -40,12 +45,13 @@ function Header() {
       <div className="language" role="group" aria-label="Language / Bahasa">
         <button type="button" lang="id" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>ID</button><span aria-hidden="true">/</span><button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
       </div>
+      <a className="nav-cta" href={contactHref} onClick={() => setOpen(false)}>{t.contactCta}</a>
     </nav>
   </header>;
 }
 
-function Hero() {
-  const { t } = useLanguage();
+function Hero({ featured }) {
+  const { t, language } = useLanguage();
   const content = useContent();
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const identity = useRef(null);
@@ -77,10 +83,21 @@ function Hero() {
       <div className="hero-copy">
         <h1 id="judul">{content.heroTitle}</h1>
         {reducedMotion ? <p className="lead">{content.heroLead}</p> : <BlurText key={content.heroLead} className="lead" text={content.heroLead} trigger="load" delay={18} blur={3} distance={8} stepDuration={0.3} /> }
-        <a className="line-link hero-action" href="#layanan">{t.explore} <Arrow down /></a>
+        <div className="hero-cta">
+          <a className="button-primary" href={contactHref}>{t.cta} <Arrow /></a>
+          <a className="line-link hero-action" href="#showcase">{t.explore} <Arrow down /></a>
+        </div>
+        <p className="hero-note">{t.ctaNote} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       </div>
-      <div className="hero-identity" ref={identity} aria-hidden="true">
-        <img src={symbol} alt="" width="512" height="512" />
+      <div className="hero-identity" ref={identity}>
+        {featured?.image ? (
+          <figure className="hero-work">
+            <img src={featured.image} alt={featured[`${language}Text`]?.title || t.projectImage} />
+            <figcaption><span>{featured.year}</span><strong>{featured[`${language}Text`]?.title}</strong></figcaption>
+          </figure>
+        ) : (
+          <img src={study} alt={t.studyAlt} width="640" height="640" />
+        )}
       </div>
     </div>
   </section>;
@@ -89,16 +106,24 @@ function Hero() {
 function StockDemo() {
   const [sold, setSold] = useState(false);
   const { t } = useLanguage();
-  return <section className="section demo shell" id="demo" tabIndex={-1} aria-labelledby="demo-title">
+  const stage = useRef(null);
+  const reduced = useRef(typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches).current;
+  const { scrollYProgress } = useScroll({ target: stage, offset: ['start end', 'end start'] });
+  const parallax = useTransform(scrollYProgress, [0, 1], [46, -46]);
+  const flow = useTransform(scrollYProgress, [0.15, 0.7], ['0%', '100%'], { clamp: true });
+  return <section className="section demo shell" id="demo" tabIndex={-1} aria-labelledby="demo-title" ref={stage}>
     <div className="demo-intro">
       <h2 id="demo-title">{t.demo}</h2><p>{t.demoText}</p>
       <button className="demo-button" type="button" onClick={() => setSold(!sold)}>{sold ? t.reset : t.simulate} <Arrow /></button>
     </div>
+    <motion.div className="stock-parallax" style={reduced ? undefined : { y: parallax }}>
     <figure className="stock" data-sold={sold}>
       <figcaption><span className="label">{t.stock}</span><span>{t.connected}</span></figcaption>
       <ol className="pipeline" aria-label={t.stock}>
         <li><span className="label">{t.cashier}</span><strong className="stat">{sold ? 11 : 12}</strong><span className="unit">{t.unit}</span></li>
-        <li className="relay"><span className="label">{t.api}</span><span className="wire" aria-hidden="true" /><span className="relay-status">{sold ? t.sent : t.ready}</span></li>
+        <li className="relay"><span className="label">{t.api}</span>
+          <span className="wire" aria-hidden="true"><motion.span className="wire-flow" style={{ width: sold ? '100%' : reduced ? '100%' : flow }} /></span>
+          <span className="relay-status">{sold ? t.sent : t.ready}</span></li>
         <li><span className="label">{t.web}</span><strong className="stat">{sold ? 11 : 12}</strong><span className="unit">{t.unit}</span></li>
       </ol>
       <dl className="comparison">
@@ -107,6 +132,7 @@ function StockDemo() {
       </dl>
       <p className="sr-only" role="status">{sold ? t.liveSold : t.liveReady}</p>
     </figure>
+    </motion.div>
   </section>;
 }
 
@@ -156,13 +182,19 @@ function App() {
     }).catch(error => { if (error.name !== 'AbortError') setFailed(true); });
     return () => controller.abort();
   }, [attempt]);
+  const featured = (data.showcase ?? []).find((item) => item.image);
   return <LanguageContext.Provider value={{ language, setLanguage, t }}><ContentContext.Provider value={data[language] ?? defaults[language]}>
     {failed && <div className="content-warning" role="status">{t.unavailable} <button type="button" onClick={() => retry(attempt + 1)}>{t.retry}</button></div>}
     <a href="#isi" className="skip-link">{t.skip}</a>
     <div id="awal"><Header /></div>
-    <main id="isi" tabIndex={-1}><Hero /><Showcase projects={data.showcase ?? []} /><Services /><StockDemo /></main>
+    <main id="isi" tabIndex={-1}><Hero featured={featured} /><Showcase projects={data.showcase ?? []} /><Services /><StockDemo /></main>
     <footer className="footer shell" id="kontak" tabIndex={-1} aria-labelledby="contact-title">
-      <div className="footer-main"><h2 id="contact-title">{t.contactTitle}</h2><p>{t.contactText}</p></div>
+      <div className="footer-main">
+        <h2 id="contact-title">{t.contactTitle}</h2>
+        <p>{t.contactText}</p>
+        <a className="button-primary footer-cta" href={contactHref}>{t.cta} <Arrow /></a>
+        <p className="footer-mail">{t.ctaNote} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
+      </div>
       <div className="footer-rail"><a className="line-link" href="#awal">{t.back} <Arrow down /></a><span className="label">Sambung</span></div>
     </footer>
   </ContentContext.Provider></LanguageContext.Provider>;
