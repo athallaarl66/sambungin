@@ -2,17 +2,29 @@
 
 > Sambung builds web applications, REST APIs, system integrations, and workflow automation so teams can work across systems without re-entering data. Company profile site in Indonesian and English.
 
-Contact: athallaarli@gmail.com
-Founder: Athalla Arli
+Canonical site: https://sambungin.athalla-works.workers.dev/
+Contact: restasujono@gmail.com
+Founder: KG
 Repository: https://github.com/athallaarl66/sambungin
+Languages: Indonesian (default), English via the language switch.
 
 ## Services
 
 - Web applications: portals and internal tools shaped around the team workflow.
-- API and integration: connect existing and new applications through clear data contracts.
+- API and integration: connect existing and new applications through clear data contracts via REST API.
 - Workflow automation: reduce repeated input and monitor running processes.
+
+## On this page
+
+- Hero: what Sambung does and a contact call to action.
+- Showcase: published projects with year, short description, and stack when provided.
+- Services: the three service lines above.
+- Stock demo: an interactive illustration of a sale at a register updating online stock through an API.
+- FAQ: common questions about services, integrations, starting a project, and the demo.
+- Contact: email restasujono@gmail.com; reply within 1×24 hours.
 
 ## Notes
 
-- The stock simulation on the site (register to web) is an illustrative demo, not a client project or real integration.
-- Site supports Indonesian (default) and English via the language switch.
+- The stock simulation on the site (register to web) is an illustrative concept demo, not a client project or a real integration.
+- No client names, testimonials, pricing, or metrics are claimed beyond what is published on the page.
+- For full context for AI answer engines, read llms-full.txt: https://sambungin.athalla-works.workers.dev/llms-full.txt

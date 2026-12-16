@@ -3,21 +3,35 @@ import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
 import './admin.css';
+import { labels as defaultLabels } from './content.js';
 
 const limits = { heroTitle: 200, heroLead: 2000, servicesTitle: 200, servicesIntro: 2000 };
 
 const panels = {
   hero: { title: 'Hero', desc: 'Judul dan paragraf pembuka di halaman depan.' },
   services: { title: 'Layanan', desc: 'Daftar layanan yang tampil di bagian Layanan.' },
-  showcase: { title: 'Showcase', desc: 'Proyek yang tampil di slider showcase beserta stack teknologinya.' },
+  showcase: { title: 'Showcase', desc: 'Proyek yang tampil di slider showcase beserta deskripsi lengkap, foto, dan stack teknologinya.' },
+  faq: { title: 'SEO & FAQ', desc: 'Meta title, meta description, dan pertanyaan yang sering diajukan di halaman depan.' },
   accounts: { title: 'Akun CMS', desc: 'Kelola akses ke content studio.' },
 };
 
 function normalizeContent(data) {
   const next = structuredClone(data);
+  for (const locale of ['id', 'en']) {
+    const target = next[locale];
+    const fallback = defaultLabels[locale];
+    target.metaTitle = typeof target.metaTitle === 'string' ? target.metaTitle : fallback.metaTitle;
+    target.metaDescription = typeof target.metaDescription === 'string' ? target.metaDescription : fallback.metaDescription;
+    target.faqTitle = typeof target.faqTitle === 'string' ? target.faqTitle : fallback.faqTitle;
+    target.faq = Array.isArray(target.faq) ? target.faq : structuredClone(fallback.faq);
+  }
   next.showcase = (next.showcase || []).map((item) => ({
     ...item,
     stack: Array.isArray(item.stack) ? item.stack : [],
+    url: typeof item.url === 'string' ? item.url : '',
+    gallery: Array.isArray(item.gallery) ? item.gallery : [],
+    idText: { title: '', caption: '', description: '', ...(item.idText || {}) },
+    enText: { title: '', caption: '', description: '', ...(item.enText || {}) },
   }));
   return next;
 }
@@ -174,6 +188,14 @@ function ImageCropDialog({ url, busy, onCancel, onApply }) {
 }
 
 export default function Admin() {
+  useEffect(() => {
+    const previousTitle = document.title;
+    const robots = document.createElement('meta');
+    robots.name = 'robots'; robots.content = 'noindex,nofollow';
+    document.head.appendChild(robots);
+    document.title = 'Content studio — Sambung';
+    return () => { robots.remove(); document.title = previousTitle; };
+  }, []);
   const [session, setSession] = useState(null);
   const [data, setData] = useState(null);
   const [version, setVersion] = useState(null);
@@ -239,6 +261,12 @@ export default function Admin() {
       if (Object.keys(limits).some((key) => !content[key].trim()) || content.services.some((item) => !item.title.trim() || !item.description.trim())) {
         setLanguage(locale); setError(`Lengkapi judul, deskripsi, dan layanan pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
       }
+      if (!content.metaTitle.trim() || !content.metaDescription.trim() || !content.faqTitle.trim()) {
+        setLanguage(locale); setError(`Lengkapi meta title, meta description, dan judul FAQ pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
+      }
+      if (content.faq.some((entry) => !entry.q.trim() || !entry.a.trim())) {
+        setLanguage(locale); setError(`Lengkapi pertanyaan dan jawaban FAQ pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
+      }
     }
     if (data.showcase.some((item) => item.stack.some((tag) => !tag.trim() || tag.length > 40))) {
       setError('Stack tidak valid: maksimal 20 item, 40 karakter per item.'); return;
@@ -253,25 +281,34 @@ export default function Admin() {
     } finally { setBusy(false); }
   }
 
-  async function uploadFile(file, id) {
+  async function uploadFile(file, id, target = 'cover') {
     setBusy(true); setError(''); setNotice('');
     try {
       const form = new FormData(); form.append('image', file);
       const result = await request('/api/upload', { method: 'POST', headers: { 'X-CSRF-Token': session.csrfToken }, body: form });
-      update((next) => { const item = next.showcase.find((entry) => entry.id === id); if (item) item.image = result.url; });
-      setNotice('Gambar diunggah. Simpan perubahan untuk menampilkannya.');
+      update((next) => {
+        const item = next.showcase.find((entry) => entry.id === id);
+        if (!item) return;
+        if (target === 'gallery') item.gallery = [...(Array.isArray(item.gallery) ? item.gallery : []), result.url];
+        else item.image = result.url;
+      });
+      setNotice(target === 'gallery' ? 'Foto galeri diunggah. Simpan perubahan untuk menampilkannya.' : 'Gambar diunggah. Simpan perubahan untuk menampilkannya.');
       return true;
     } catch (e) { if (!([401, 403].includes(e.status) && await recoverSession())) setError(errorMessage(e)); return false; }
     finally { setBusy(false); }
   }
 
-  function chooseImage(event, id) {
+  function chooseImage(event, id, target = 'cover') {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { setError('Pilih PNG, JPEG, atau WebP maksimal 5 MB.'); return; }
+    if (target === 'gallery') {
+      const item = data?.showcase.find((entry) => entry.id === id);
+      if ((item?.gallery?.length || 0) >= 12) { setError('Maksimal 12 foto galeri per proyek.'); return; }
+    }
     setError(''); setNotice('');
-    setCrop({ id, url: URL.createObjectURL(file) });
+    setCrop({ id, url: URL.createObjectURL(file), target });
   }
 
   async function chooseExistingImage(item) {
@@ -281,7 +318,7 @@ export default function Admin() {
       if (!response.ok) throw new Error('fetch');
       const blob = await response.blob();
       const file = new File([blob], 'existing', { type: blob.type || 'image/png' });
-      setCrop({ id: item.id, url: URL.createObjectURL(file) });
+      setCrop({ id: item.id, url: URL.createObjectURL(file), target: 'cover' });
     } catch { setError('Gambar tidak bisa dimuat untuk di-crop.'); }
   }
 
@@ -294,7 +331,7 @@ export default function Admin() {
     if (!crop) return;
     if (blob.size > 5 * 1024 * 1024) { setError('Hasil crop lebih dari 5 MB. Coba zoom lebih kecil.'); return; }
     const file = new File([blob], `crop-${Date.now()}.jpg`, { type: 'image/jpeg' });
-    const ok = await uploadFile(file, crop.id);
+    const ok = await uploadFile(file, crop.id, crop.target);
     if (ok) closeCrop();
   }
 
@@ -329,7 +366,7 @@ export default function Admin() {
   const activePanel = panel === 'accounts' && session.role !== 'super_admin' ? 'hero' : panel;
   const meta = panels[activePanel];
   const localeServices = data[language].services;
-  const nav = [['hero', 'Hero'], ['services', 'Layanan', localeServices.length], ['showcase', 'Showcase', data.showcase.length]];
+  const nav = [['hero', 'Hero'], ['services', 'Layanan', localeServices.length], ['showcase', 'Showcase', data.showcase.length], ['faq', 'SEO & FAQ', data[language].faq.length]];
   if (session.role === 'super_admin') nav.push(['accounts', 'Akun CMS', users.length]);
 
   return <main className="cms cms-app">
@@ -405,10 +442,28 @@ export default function Admin() {
               </article>)}
             </section>}
 
+            {activePanel === 'faq' && <section className="cms-panel" aria-label="SEO dan FAQ">
+              <Field label="Meta title" value={data[language].metaTitle} maxLength={120} onChange={(value) => update((next) => { next[language].metaTitle = value; })} />
+              <Field label="Meta description" value={data[language].metaDescription} maxLength={320} multiline onChange={(value) => update((next) => { next[language].metaDescription = value; })} />
+              <Field label="Judul FAQ" value={data[language].faqTitle} maxLength={120} onChange={(value) => update((next) => { next[language].faqTitle = value; })} />
+              <div className="cms-section-heading">
+                <div><h2>Daftar FAQ ({data[language].faq.length})</h2><p>Tampil di halaman depan dan schema FAQPage. Maksimal 12 item.</p></div>
+                <Button type="button" onClick={() => update((next) => { next[language].faq.push({ q: '', a: '' }); })} disabled={busy || data[language].faq.length >= 12}>Tambah FAQ</Button>
+              </div>
+              {data[language].faq.map((entry, index) => <article className="cms-card" key={index}>
+                <div className="cms-card-head">
+                  <h3>{entry.q || `FAQ ${index + 1}`}</h3>
+                  <Button type="button" onClick={() => update((next) => { next[language].faq.splice(index, 1); })} disabled={busy}>Hapus FAQ</Button>
+                </div>
+                <Field label="Pertanyaan" value={entry.q} maxLength={200} onChange={(value) => update((next) => { next[language].faq[index].q = value; })} />
+                <Field label="Jawaban" value={entry.a} maxLength={1000} multiline onChange={(value) => update((next) => { next[language].faq[index].a = value; })} />
+              </article>)}
+            </section>}
+
             {activePanel === 'showcase' && <section className="cms-panel" aria-label="Showcase">
               <div className="cms-section-heading">
                 <div><h2>Daftar proyek ({data.showcase.length})</h2><p>Isi judul dan caption dalam dua bahasa. Stack tampil sebagai chip di bawah deskripsi showcase.</p></div>
-                <Button type="button" onClick={() => update((next) => next.showcase.push({ id: crypto.randomUUID(), image: '', year: '', idText: { title: '', caption: '' }, enText: { title: '', caption: '' }, stack: [] }))} disabled={busy || data.showcase.length >= 100}>Tambah proyek</Button>
+                <Button type="button" onClick={() => update((next) => next.showcase.push({ id: crypto.randomUUID(), image: '', year: '', idText: { title: '', caption: '', description: '' }, enText: { title: '', caption: '', description: '' }, stack: [], url: '', gallery: [] }))} disabled={busy || data.showcase.length >= 100}>Tambah proyek</Button>
               </div>
               {data.showcase.length === 0 && <p className="cms-empty">Belum ada proyek. Klik "Tambah proyek" untuk mulai.</p>}
               {data.showcase.map((item, index) => <article className="cms-project" key={item.id}>
@@ -427,13 +482,27 @@ export default function Admin() {
                   </div>
                 </div>
                 <label className="cms-field"><span>Tahun / label singkat</span><Input value={item.year} maxLength={20} placeholder="2025" onChange={(e) => update((next) => { next.showcase[index].year = e.target.value; })} /></label>
+                <label className="cms-field"><span>URL website (opsional)</span><Input value={item.url || ''} maxLength={500} placeholder="https://contoh.com" onChange={(e) => update((next) => { next.showcase[index].url = e.target.value; })} /></label>
                 <StackInput value={item.stack} onChange={(stack) => update((next) => { next.showcase[index].stack = stack; })} />
                 <div className="cms-locale-grid">
                   {['id', 'en'].map((locale) => <fieldset key={locale}>
                     <legend>{locale === 'id' ? 'Indonesia' : 'English'}</legend>
                     <Field label="Judul" value={item[`${locale}Text`].title} maxLength={200} onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].title = value; })} />
-                    <Field label="Caption / deskripsi" value={item[`${locale}Text`].caption} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].caption = value; })} />
+                    <Field label="Deskripsi singkat / promo" value={item[`${locale}Text`].caption} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].caption = value; })} />
+                    <Field label="Deskripsi lengkap (halaman detail)" value={item[`${locale}Text`].description || ''} maxLength={4000} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].description = value; })} />
                   </fieldset>)}
+                </div>
+                <div className="cms-gallery">
+                  <div className="cms-section-heading">
+                    <div><h3>Foto lengkap website</h3><p className="cms-hint">Tampil di halaman detail proyek. Maksimal 12 foto, crop 16:10.</p></div>
+                  </div>
+                  {(item.gallery || []).length > 0 && <ul className="cms-gallery-list">
+                    {item.gallery.map((src, galleryIndex) => <li key={`${src}-${galleryIndex}`}>
+                      <img src={src} alt="" className="cms-preview" />
+                      <Button type="button" onClick={() => update((next) => { next.showcase[index].gallery.splice(galleryIndex, 1); })} disabled={busy}>Hapus</Button>
+                    </li>)}
+                  </ul>}
+                  {(item.gallery?.length || 0) < 12 && <label className="cms-field"><span>Tambah foto galeri · PNG, JPEG, WebP maks 5 MB</span><Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseImage(event, item.id, 'gallery')} /></label>}
                 </div>
               </article>)}
             </section>}

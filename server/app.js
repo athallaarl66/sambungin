@@ -39,17 +39,38 @@ const ROLES = ['super_admin', 'editor'];
 const exact = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
 const text = (s, max = 2000) => typeof s === 'string' && s.length <= max;
 const assetUrl = /^\/uploads\/[a-f0-9]{64}\.(png|jpg|webp)$/;
+const showcaseKeys = new Set(['id', 'image', 'year', 'idText', 'enText', 'stack', 'url', 'gallery']);
+const projectTextKeys = new Set(['title', 'caption', 'description']);
+const localeBaseKeys = ['heroTitle', 'heroLead', 'servicesTitle', 'servicesIntro', 'services'];
+const localeOptionalKeys = new Set(['metaTitle', 'metaDescription', 'faqTitle', 'faq']);
+function validLocale(locale) {
+  if (!locale || typeof locale !== 'object' || Array.isArray(locale) || !Object.keys(locale).every((key) => localeBaseKeys.includes(key) || localeOptionalKeys.has(key)) || !localeBaseKeys.every((key) => Object.hasOwn(locale, key))) return false;
+  if (!['heroTitle', 'heroLead', 'servicesTitle', 'servicesIntro'].every((k) => text(locale[k])) || !Array.isArray(locale.services) || locale.services.length > 30 || !locale.services.every((s) => exact(s, ['title', 'description']) && text(s.title, 200) && text(s.description))) return false;
+  if (Object.hasOwn(locale, 'metaTitle') && !text(locale.metaTitle, 120)) return false;
+  if (Object.hasOwn(locale, 'metaDescription') && !text(locale.metaDescription, 320)) return false;
+  if (Object.hasOwn(locale, 'faqTitle') && !text(locale.faqTitle, 120)) return false;
+  if (Object.hasOwn(locale, 'faq')) {
+    if (!Array.isArray(locale.faq) || locale.faq.length > 12) return false;
+    if (!locale.faq.every((entry) => exact(entry, ['q', 'a']) && typeof entry.q === 'string' && entry.q.trim() && entry.q.length <= 200 && typeof entry.a === 'string' && entry.a.trim() && entry.a.length <= 1000)) return false;
+  }
+  return true;
+}
 export function validContent(c) {
   if (!exact(c, ['id', 'en', 'showcase']) || !Array.isArray(c.showcase) || c.showcase.length > 100) return false;
-  for (const locale of [c.id, c.en]) {
-    if (!exact(locale, ['heroTitle', 'heroLead', 'servicesTitle', 'servicesIntro', 'services']) || !['heroTitle', 'heroLead', 'servicesTitle', 'servicesIntro'].every((k) => text(locale[k])) || !Array.isArray(locale.services) || locale.services.length > 30 || !locale.services.every((s) => exact(s, ['title', 'description']) && text(s.title, 200) && text(s.description))) return false;
-  }
+  if (!validLocale(c.id) || !validLocale(c.en)) return false;
   const ids = new Set();
   return c.showcase.every((s) => {
-    if (!exact(s, ['id', 'image', 'year', 'idText', 'enText', 'stack']) || !text(s.id, 100) || !s.id || ids.has(s.id) || !text(s.year, 20) || typeof s.image !== 'string' || !(s.image === '' || assetUrl.test(s.image))) return false;
+    if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).every((key) => showcaseKeys.has(key)) || !['id', 'image', 'year', 'idText', 'enText', 'stack'].every((key) => Object.hasOwn(s, key))) return false;
+    if (!text(s.id, 100) || !s.id || ids.has(s.id) || !text(s.year, 20) || typeof s.image !== 'string' || !(s.image === '' || assetUrl.test(s.image))) return false;
+    if (Object.hasOwn(s, 'url') && !(typeof s.url === 'string' && s.url.length <= 500 && (s.url === '' || /^https?:\/\/[^\s]+$/i.test(s.url)))) return false;
+    if (Object.hasOwn(s, 'gallery') && !(Array.isArray(s.gallery) && s.gallery.length <= 12 && s.gallery.every((img) => typeof img === 'string' && assetUrl.test(img)))) return false;
     if (!Array.isArray(s.stack) || s.stack.length > 20 || !s.stack.every((item) => typeof item === 'string' && item.trim() && text(item, 40))) return false;
     ids.add(s.id);
-    return [s.idText, s.enText].every((t) => exact(t, ['title', 'caption']) && text(t.title, 200) && text(t.caption));
+    return [s.idText, s.enText].every((projectText) => {
+      if (!projectText || typeof projectText !== 'object' || Array.isArray(projectText) || !Object.keys(projectText).every((key) => projectTextKeys.has(key))) return false;
+      if (!Object.hasOwn(projectText, 'title') || !Object.hasOwn(projectText, 'caption') || !text(projectText.title, 200) || !text(projectText.caption)) return false;
+      return !Object.hasOwn(projectText, 'description') || text(projectText.description, 4000);
+    });
   });
 }
 

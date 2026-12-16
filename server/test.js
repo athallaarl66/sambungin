@@ -136,6 +136,42 @@ try {
     const badStack = structuredClone(publicAfter.body);
     badStack.showcase[0].stack = ['x'.repeat(41)];
     assert.equal((await request('/api/content', 'PUT', badStack, { 'if-match': publicAfter.headers.get('etag') })).status, 422);
+    const withDetails = structuredClone(publicAfter.body);
+    Object.assign(withDetails.showcase[0], {
+      url: 'https://example.com/proyek',
+      gallery: [url, url],
+      idText: { ...withDetails.showcase[0].idText, description: 'Deskripsi panjang proyek' },
+      enText: { ...withDetails.showcase[0].enText, description: 'Long project description' },
+    });
+    withDetails.id.metaTitle = 'Meta title kustom';
+    withDetails.id.metaDescription = 'Deskripsi meta dari CMS.';
+    withDetails.id.faqTitle = 'FAQ Kustom';
+    withDetails.id.faq = [{ q: 'Pertanyaan uji?', a: 'Jawaban uji.' }];
+    withDetails.en.metaTitle = 'Custom meta title';
+    withDetails.en.faq = [{ q: 'Test question?', a: 'Test answer.' }];
+    const detailSave = await request('/api/content', 'PUT', withDetails, { 'if-match': publicAfter.headers.get('etag') });
+    assert.equal(detailSave.status, 200);
+    const detailPublic = await request('/api/content');
+    assert.equal(detailPublic.body.showcase[0].idText.description, 'Deskripsi panjang proyek');
+    assert.equal(detailPublic.body.showcase[0].url, 'https://example.com/proyek');
+    assert.equal(detailPublic.body.showcase[0].gallery.length, 2);
+    assert.equal(detailPublic.body.id.metaTitle, 'Meta title kustom');
+    assert.equal(detailPublic.body.id.faq[0].q, 'Pertanyaan uji?');
+    const badFaq = structuredClone(detailPublic.body);
+    badFaq.en.faq = [{ q: '', a: 'Jawaban tanpa pertanyaan' }];
+    assert.equal((await request('/api/content', 'PUT', badFaq, { 'if-match': detailPublic.headers.get('etag') })).status, 422);
+    const badMeta = structuredClone(detailPublic.body);
+    badMeta.en.metaTitle = 'x'.repeat(121);
+    assert.equal((await request('/api/content', 'PUT', badMeta, { 'if-match': detailPublic.headers.get('etag') })).status, 422);
+    const badUrl = structuredClone(detailPublic.body);
+    badUrl.showcase[0].url = 'javascript:alert(1)';
+    assert.equal((await request('/api/content', 'PUT', badUrl, { 'if-match': detailPublic.headers.get('etag') })).status, 422);
+    const badGallery = structuredClone(detailPublic.body);
+    badGallery.showcase[0].gallery = ['/etc/passwd'];
+    assert.equal((await request('/api/content', 'PUT', badGallery, { 'if-match': detailPublic.headers.get('etag') })).status, 422);
+    const badDescription = structuredClone(detailPublic.body);
+    badDescription.showcase[0].enText.description = 'x'.repeat(4001);
+    assert.equal((await request('/api/content', 'PUT', badDescription, { 'if-match': detailPublic.headers.get('etag') })).status, 422);
 
     // super_admin account management
     const users = await request('/api/users');

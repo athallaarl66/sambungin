@@ -29,7 +29,8 @@ Systems Editorial. One industrial scene introduces the brand; an interactive wor
 
 - Desktop pairs the offer with the original symbol. Mobile keeps the offer first, followed by the symbol, and uses a labeled menu disclosure.
 - The hero visual is the first showcase project image when one is uploaded in the CMS, otherwise `signal-study.webp` framed as a bordered plate.
-- Contact CTA points to `mailto:athallaarli@gmail.com`; the CMS content still holds the editable copy.
+- Contact CTA points to `mailto:restasujono@gmail.com`; the CMS content still holds the editable copy.
 - Motion is bounded: the hero identity sharpens on entry, then a signal moves on demo activation, and the stock pipeline responds to scroll position with a parallax plate. Reduced motion removes movement without hiding content or results.
-- Hero background uses the React Bits MicroSlats component (`src/components/MicroSlats.jsx`, ogl WebGL) as decoration only: low opacity, masked away from the headline, and dimmed further under `prefers-reduced-motion`.
+- Hero background uses the React Bits MicroSlats component (`src/components/MicroSlats.jsx`, ogl WebGL) as decoration only: low opacity, full-bleed across the hero, and dimmed further under `prefers-reduced-motion`.
+- Showcase uses the React Bits DepthCarousel with CMS project covers, a synced detail block below (copy, stack, detail button, pause control), and a `/showcase/<id>` detail page for full description, website link, cover, and gallery photos. Tiffany stays an accent on controls and active indicators only.
 - Demo stock values are illustrative. Do not present them as commercial outcomes. Do not publish a contact link until a real destination is supplied.

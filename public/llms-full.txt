@@ -1,0 +1,59 @@
+# Sambung — full context for AI assistants and answer engines
+
+Canonical site: https://sambungin.athalla-works.workers.dev/
+Contact: restasujono@gmail.com
+Founder: KG
+Repository: https://github.com/athallaarl66/sambungin
+Languages: Indonesian (default) and English. The site is a single page with an in-page language switch; there is no separate /en URL.
+
+## Summary
+
+Sambung is a software service that builds web applications, REST APIs, system integrations, and workflow automation. It is aimed at teams that still move data manually between tools and want connected systems without re-entering data. The site is a company profile and concept portfolio, not an e-commerce store or SaaS product.
+
+## Services
+
+1. Web applications
+   Portals and internal work tools shaped around the team workflow.
+2. API & integration
+   Existing and new applications exchange data through one REST API with clear data boundaries and contracts.
+3. Workflow automation
+   Repeated manual input moves into the system, and running processes can be monitored.
+
+## How to start a project
+
+Email restasujono@gmail.com and describe the current workflow or the systems in use. Replies are given within 1×24 hours. No phone number or office address is published on the site.
+
+## Showcase
+
+The Showcase section lists published projects with a year, title, description, and technology stack chips. Project entries are managed through the site's CMS and appear only when published. The current list is loaded at runtime from /api/content.
+
+## Stock demo (concept illustration)
+
+The demo shows one item sold at a cashier register updating online stock from 12 to 11 through an API. Without integration the web stock stays at 12 until manually updated. This is an illustrative concept demo, not a client project, a real integration, or evidence of commercial results.
+
+## FAQ
+
+Q: What does Sambung do?
+A: Sambung builds web applications, REST APIs, system integrations, and workflow automation for teams working across systems without re-entering data.
+
+Q: What services are available?
+A: Web applications for portals and internal tools, API and integration to connect existing and new applications, and workflow automation to reduce repeated input.
+
+Q: Can Sambung connect to applications already in use?
+A: Yes. Integrations use a REST API with clear data contracts so existing and new applications can exchange data without manual steps.
+
+Q: How do I start a project?
+A: Email restasujono@gmail.com with a short description of your workflow or current systems. Reply within 1×24 hours.
+
+Q: Is the stock demo a client project?
+A: No. It is a concept illustration of how an integration works.
+
+Q: What languages does the site support?
+A: Indonesian as the primary language and English via the language switch in the header.
+
+## Technical notes for crawlers
+
+- Public content API: GET https://sambungin.athalla-works.workers.dev/api/content (JSON; includes Indonesian and English content plus showcase entries).
+- Admin area at /admin is login-only and not intended for indexing; it is disallowed in robots.txt.
+- Machine-readable summary: https://sambungin.athalla-works.workers.dev/llms.txt
+- Sitemap: https://sambungin.athalla-works.workers.dev/sitemap.xml
