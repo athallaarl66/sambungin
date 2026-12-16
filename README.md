@@ -50,23 +50,23 @@ The same handler runs locally and on Cloudflare, so behaviour matches.
 - Editors can edit content, add showcase items and upload images, but get `403` on `/api/users`.
 - Passwords hashed with PBKDF2-SHA256 (100k iterations). Sessions live in TiDB.
 
-## Cloudflare Pages
+## Cloudflare (Worker with static assets)
 
-1. Create a Pages project connected to this repo. Build command `npm run build`, output `dist`.
-2. Add secrets in the Pages project (Settings > Variables and Secrets):
+The site ships as one Cloudflare Worker: `dist/` static files plus `worker/index.js`, which hands `/api/*` and `/uploads/*` to `server/app.js`.
+
+1. Connect the repo to Cloudflare (Workers Builds). Build command `npm run build`, deploy command `npx wrangler deploy`.
+2. Add variables and secrets on the Worker `sambung` (Settings > Variables and Secrets):
    `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`, `CMS_USERNAME`, `CMS_PASSWORD`.
 3. Optional plain variable `ALLOWED_ORIGINS` (comma separated). Leave empty to accept only the site's own origin.
-4. Deploy. `functions/api/[[path]].js` and `functions/uploads/[[path]].js` serve the API on the same domain.
+4. Deploy with `npm run deploy` or let the Git integration run `npx wrangler deploy`.
 
-CLI path:
+CLI secrets:
 
 ```
-npx wrangler pages project create sambung
-npx wrangler pages secret put DB_PASSWORD --project-name sambung
-npm run deploy
+npx wrangler secret put DB_PASSWORD
 ```
 
-Local Pages runtime: `npx wrangler pages dev` with `.dev.vars` holding the same keys.
+Do not run `wrangler pages deploy` against this config; `wrangler.toml` now uses `main` and `[assets]`.
 
 ## CI/CD (GitHub Actions)
 

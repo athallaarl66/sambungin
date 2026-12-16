@@ -1,9 +1,12 @@
 name = "sambung"
 compatibility_date = "2026-12-01"
-pages_build_output_dir = "dist"
+main = "worker/index.js"
 
-[vars]
-ALLOWED_ORIGINS = ""
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/uploads/*"]
 
-# Secrets are set with `npx wrangler pages secret put <NAME> --project-name sambung`
+# Variables and secrets live on the Cloudflare Worker named "sambung":
+# npx wrangler secret put DB_PASSWORD
 # DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_DATABASE, CMS_USERNAME, CMS_PASSWORD

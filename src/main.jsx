@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { animate } from 'motion';
 import { motion, useScroll, useTransform } from 'motion/react';
 import BlurText from './components/BlurText.jsx';
 import symbol from '../web-assets/sambung-symbol-dark.png';
-import study from '../web-assets/signal-study.webp';
 import { defaults, labels } from './content.js';
 import './editorial.css';
 import './experience.css';
@@ -45,60 +43,29 @@ function Header() {
       <div className="language" role="group" aria-label="Language / Bahasa">
         <button type="button" lang="id" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>ID</button><span aria-hidden="true">/</span><button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
       </div>
-      <a className="nav-cta" href={contactHref} onClick={() => setOpen(false)}>{t.contactCta}</a>
     </nav>
   </header>;
 }
 
-function Hero({ featured }) {
-  const { t, language } = useLanguage();
+function Hero() {
+  const { t } = useLanguage();
   const content = useContent();
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const identity = useRef(null);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = (event) => setReducedMotion(event.matches);
     preference.addEventListener('change', update);
     return () => preference.removeEventListener('change', update);
   }, []);
-  useEffect(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (preference.matches) return undefined;
-    const animation = animate(identity.current, { opacity: [0.65, 1], filter: ['blur(6px)', 'blur(0px)'] }, { duration: 1, ease: [0.16, 1, 0.3, 1] });
-    const stop = (event) => {
-      if (event.matches) {
-        animation.cancel();
-        identity.current.style.opacity = '1';
-        identity.current.style.filter = 'none';
-      }
-    };
-    preference.addEventListener('change', stop);
-    return () => {
-      preference.removeEventListener('change', stop);
-      animation.cancel();
-    };
-  }, []);
   return <section className="hero" aria-labelledby="judul">
     <div className="hero-content shell">
-      <div className="hero-copy">
-        <h1 id="judul">{content.heroTitle}</h1>
-        {reducedMotion ? <p className="lead">{content.heroLead}</p> : <BlurText key={content.heroLead} className="lead" text={content.heroLead} trigger="load" delay={18} blur={3} distance={8} stepDuration={0.3} /> }
-        <div className="hero-cta">
-          <a className="button-primary" href={contactHref}>{t.cta} <Arrow /></a>
-          <a className="line-link hero-action" href="#showcase">{t.explore} <Arrow down /></a>
-        </div>
-        <p className="hero-note">{t.ctaNote} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
+      <h1 id="judul">{content.heroTitle}</h1>
+      {reducedMotion ? <p className="lead">{content.heroLead}</p> : <BlurText key={content.heroLead} className="lead" text={content.heroLead} trigger="load" delay={18} blur={3} distance={8} stepDuration={0.3} /> }
+      <div className="hero-cta">
+        <a className="button-primary" href={contactHref}>{t.cta} <Arrow /></a>
+        <a className="line-link hero-action" href="#showcase">{t.explore} <Arrow down /></a>
       </div>
-      <div className="hero-identity" ref={identity}>
-        {featured?.image ? (
-          <figure className="hero-work">
-            <img src={featured.image} alt={featured[`${language}Text`]?.title || t.projectImage} />
-            <figcaption><span>{featured.year}</span><strong>{featured[`${language}Text`]?.title}</strong></figcaption>
-          </figure>
-        ) : (
-          <img src={study} alt={t.studyAlt} width="640" height="640" />
-        )}
-      </div>
+      <p className="hero-note">{t.ctaNote} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
     </div>
   </section>;
 }
@@ -182,12 +149,11 @@ function App() {
     }).catch(error => { if (error.name !== 'AbortError') setFailed(true); });
     return () => controller.abort();
   }, [attempt]);
-  const featured = (data.showcase ?? []).find((item) => item.image);
   return <LanguageContext.Provider value={{ language, setLanguage, t }}><ContentContext.Provider value={data[language] ?? defaults[language]}>
     {failed && <div className="content-warning" role="status">{t.unavailable} <button type="button" onClick={() => retry(attempt + 1)}>{t.retry}</button></div>}
     <a href="#isi" className="skip-link">{t.skip}</a>
     <div id="awal"><Header /></div>
-    <main id="isi" tabIndex={-1}><Hero featured={featured} /><Showcase projects={data.showcase ?? []} /><Services /><StockDemo /></main>
+    <main id="isi" tabIndex={-1}><Hero /><Showcase projects={data.showcase ?? []} /><Services /><StockDemo /></main>
     <footer className="footer shell" id="kontak" tabIndex={-1} aria-labelledby="contact-title">
       <div className="footer-main">
         <h2 id="contact-title">{t.contactTitle}</h2>

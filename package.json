@@ -9,9 +9,9 @@
     "preview": "vite preview",
     "cms": "node --env-file=.env server/index.js",
     "migrate": "node --env-file=.env server/migrate.js",
-    "pages:dev": "wrangler pages dev",
-    "deploy": "npm run build && wrangler pages deploy",
-    "test:cms": "node --env-file=.env --test server/test.js"
+    "deploy": "npm run build && wrangler deploy",
+    "test:cms": "node --env-file=.env --test server/test.js",
+    "worker:dev": "wrangler dev"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",

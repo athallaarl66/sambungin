@@ -32,8 +32,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Compile Cloudflare Pages Functions
-        run: npx wrangler pages functions build --outdir="$RUNNER_TEMP/functions-build"
+      - name: Compile Worker bundle
+        run: npx wrangler deploy --dry-run --outdir="$RUNNER_TEMP/worker-build"
       - name: CMS API tests (needs DB_* secrets)
         if: env.DB_HOST != '' && env.DB_USERNAME != '' && env.DB_PASSWORD != ''
         env:
@@ -53,9 +53,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=sambung --branch=main
+          command: deploy
