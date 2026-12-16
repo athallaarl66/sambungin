@@ -1,6 +1,7 @@
 // Shared CMS API: Web-standard Request/Response, runs on Cloudflare Pages Functions and Node.
 import { defaults } from '../src/content.js';
 import { db, rows } from './db.js';
+import { hashPassword, verifyPassword } from './password.js';
 
 const SESSION_TTL_SQL = 'INTERVAL 1 HOUR';
 const enc = new TextEncoder();
@@ -32,11 +33,8 @@ function toBase64(u8) {
   for (let i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return btoa(out);
 }
-async function derive(env, password) {
-  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(`sambung:cms:${env.CMS_USERNAME}`), iterations: 100000, hash: 'SHA-256' }, key, 256);
-  return hex(bits);
-}
+const USERNAME = /^[a-zA-Z0-9._-]{3,32}$/;
+const ROLES = ['super_admin', 'editor'];
 
 const exact = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
 const text = (s, max = 2000) => typeof s === 'string' && s.length <= max;
@@ -182,8 +180,8 @@ export async function handle(request, env) {
       let session = null;
       if (token) {
         const hash = await sha256Hex(token);
-        const [row] = await rows(conn, 'SELECT csrf_token, authenticated FROM cms_sessions WHERE token_hash = ? AND expires_at > NOW()', [hash]);
-        if (row) session = { hash, csrf: row.csrf_token, authenticated: Boolean(row.authenticated) };
+        const [row] = await rows(conn, 'SELECT csrf_token, authenticated, username, role FROM cms_sessions WHERE token_hash = ? AND expires_at > NOW()', [hash]);
+        if (row) session = { hash, csrf: row.csrf_token, authenticated: Boolean(row.authenticated), username: row.username, role: row.role };
       }
       if (!session) {
         if (request.headers.get('cookie')) return json({ authenticated: false, csrfToken: null }, 200);
@@ -194,7 +192,7 @@ export async function handle(request, env) {
         await conn.execute('INSERT INTO cms_sessions (token_hash, csrf_token, authenticated, ip, expires_at) VALUES (?, ?, 0, ?, NOW() + INTERVAL 1 HOUR)', [hash, csrf, ip]);
         return json({ authenticated: false, csrfToken: csrf }, 200, { 'Set-Cookie': sessionCookie(newToken) });
       }
-      return json({ authenticated: session.authenticated, csrfToken: session.csrf });
+      return json({ authenticated: session.authenticated, csrfToken: session.csrf, username: session.username, role: session.role });
     }
 
     // ---- state-changing requests: CSRF + origin ----
@@ -204,10 +202,10 @@ export async function handle(request, env) {
       const conn = db(env);
       const token = cookieValue(request, 'cms_session');
       const hash = token ? await sha256Hex(token) : '';
-      const [row] = hash ? await rows(conn, 'SELECT csrf_token, authenticated FROM cms_sessions WHERE token_hash = ? AND expires_at > NOW()', [hash]) : [];
+      const [row] = hash ? await rows(conn, 'SELECT csrf_token, authenticated, username, role FROM cms_sessions WHERE token_hash = ? AND expires_at > NOW()', [hash]) : [];
       const csrf = request.headers.get('x-csrf-token') || '';
       if (!row || !safeEqual(csrf, row.csrf_token)) return json({ error: 'CSRF' }, 403);
-      request.session = { hash, authenticated: Boolean(row.authenticated) };
+      request.session = { hash, authenticated: Boolean(row.authenticated), username: row.username, role: row.role };
     }
 
     if (pathname === '/api/login' && request.method === 'POST') {
@@ -220,19 +218,45 @@ export async function handle(request, env) {
       let input;
       try { input = JSON.parse(await request.text()); } catch { return json({ error: 'INVALID_JSON' }, 400); }
       if (!exact(input, ['username', 'password']) || !text(input.username, 256) || !text(input.password, 1024)) return json({ error: 'INVALID_REQUEST' }, 400);
-      const userOk = safeEqual(await derive(env, input.username), await derive(env, env.CMS_USERNAME));
-      const passOk = safeEqual(await derive(env, input.password), await derive(env, env.CMS_PASSWORD));
-      if (!userOk || !passOk) return json({ error: 'INVALID_CREDENTIALS' }, 401);
+      const [user] = await rows(conn, 'SELECT username, password_hash, role FROM cms_users WHERE username = ?', [input.username]);
+      const passOk = user ? await verifyPassword(input.password, user.password_hash) : await verifyPassword(input.password, 'pbkdf2$100000$00$00');
+      if (!user || !passOk) return json({ error: 'INVALID_CREDENTIALS' }, 401);
       await conn.execute('DELETE FROM cms_sessions WHERE token_hash = ?', [request.session.hash]);
       const newToken = randomHex(32), hash = await sha256Hex(newToken), csrf = randomHex(32);
-      await conn.execute('INSERT INTO cms_sessions (token_hash, csrf_token, authenticated, ip, expires_at) VALUES (?, ?, 1, ?, NOW() + INTERVAL 1 HOUR)', [hash, csrf, ip]);
-      return json({ authenticated: true, csrfToken: csrf }, 200, { 'Set-Cookie': sessionCookie(newToken) });
+      await conn.execute('INSERT INTO cms_sessions (token_hash, csrf_token, authenticated, username, role, ip, expires_at) VALUES (?, ?, 1, ?, ?, ?, NOW() + INTERVAL 1 HOUR)', [hash, csrf, user.username, user.role, ip]);
+      return json({ authenticated: true, csrfToken: csrf, username: user.username, role: user.role }, 200, { 'Set-Cookie': sessionCookie(newToken) });
     }
 
     if (pathname === '/api/logout' && request.method === 'POST') {
       const conn = db(env);
       await conn.execute('DELETE FROM cms_sessions WHERE token_hash = ?', [request.session.hash]);
       return json({ authenticated: false }, 200, { 'Set-Cookie': clearCookie });
+    }
+
+    if (pathname === '/api/users' && request.method === 'GET') {
+      const conn = db(env);
+      const token = cookieValue(request, 'cms_session');
+      const [row] = token ? await rows(conn, 'SELECT authenticated, role FROM cms_sessions WHERE token_hash = ? AND expires_at > NOW()', [await sha256Hex(token)]) : [];
+      if (!row || !row.authenticated) return json({ error: 'UNAUTHORIZED' }, 401);
+      if (row.role !== 'super_admin') return json({ error: 'FORBIDDEN' }, 403);
+      const users = await rows(conn, 'SELECT username, role, created_at FROM cms_users ORDER BY id');
+      return json({ users });
+    }
+
+    if (pathname === '/api/users' && request.method === 'POST') {
+      if (!request.session.authenticated) return json({ error: 'UNAUTHORIZED' }, 401);
+      if (request.session.role !== 'super_admin') return json({ error: 'FORBIDDEN' }, 403);
+      let input;
+      try { input = JSON.parse(await request.text()); } catch { return json({ error: 'INVALID_JSON' }, 400); }
+      if (!exact(input, ['username', 'password', 'role']) || !USERNAME.test(input.username) || !text(input.password, 200) || input.password.length < 12 || !ROLES.includes(input.role)) {
+        return json({ error: 'INVALID_USER' }, 422);
+      }
+      const conn = db(env);
+      const [existing] = await rows(conn, 'SELECT id FROM cms_users WHERE username = ?', [input.username]);
+      if (existing) return json({ error: 'USERNAME_TAKEN' }, 409);
+      const hash = await hashPassword(input.password);
+      await conn.execute('INSERT INTO cms_users (username, password_hash, role, created_by) VALUES (?, ?, ?, ?)', [input.username, hash, input.role, request.session.username]);
+      return json({ username: input.username, role: input.role }, 201);
     }
 
     if (pathname === '/api/upload' && request.method === 'POST') {

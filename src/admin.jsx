@@ -21,7 +21,9 @@ function errorMessage(error, operation = '') {
   if (operation === 'save' && error?.status === 413) return 'Konten terlalu besar untuk disimpan.';
   if (operation === 'save' && error?.status === 422) return 'Konten tidak valid. Periksa semua kolom lalu coba lagi.';
   if (error?.status === 401) return 'Sesi habis atau kredensial salah. Masuk lagi.';
-  if (error?.status === 403) return 'Sesi tidak valid. Muat ulang halaman sebelum mencoba lagi.';
+  if (error?.status === 403) return operation === 'user' ? 'Hanya super admin yang bisa mengelola akun.' : 'Sesi tidak valid. Muat ulang halaman sebelum mencoba lagi.';
+  if (error?.status === 409) return 'Username sudah dipakai.';
+  if (error?.status === 422 && operation === 'user') return 'Username 3–32 karakter (huruf, angka, . _ -), password minimal 12 karakter.';
   if (error?.status === 413) return 'File terlalu besar. Maksimal 5 MB.';
   if (error?.status === 422 || error?.status === 415) return 'Data atau format gambar tidak valid. Gunakan PNG, JPEG, atau WebP.';
   if (error?.status === 429) return 'Terlalu banyak percobaan. Tunggu sebelum mencoba lagi.';
@@ -44,12 +46,17 @@ export default function Admin() {
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [language, setLanguage] = useState('id');
   const [dirty, setDirty] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [account, setAccount] = useState({ username: '', password: '', role: 'editor' });
 
   async function boot() {
     setLoading(true); setError('');
     try {
       const [currentSession, currentData] = await Promise.all([request('/api/session'), request('/api/content', { returnVersion: true })]);
       setSession(currentSession); setData(currentData.body); setVersion(currentData.version);
+      if (currentSession.authenticated && currentSession.role === 'super_admin') {
+        setUsers((await request('/api/users')).users);
+      }
     } catch (e) { setError(errorMessage(e)); }
     finally { setLoading(false); }
   }
@@ -117,8 +124,19 @@ export default function Admin() {
     finally { setBusy(false); }
   }
 
+  async function createAccount(event) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      await request('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken }, body: JSON.stringify(account) });
+      setUsers((await request('/api/users')).users);
+      setAccount({ username: '', password: '', role: 'editor' });
+      setNotice('Akun dibuat. Kirim password ke pemilik akun lewat kanal aman.');
+    } catch (e) { if (!([401, 403].includes(e.status) && await recoverSession())) setError(errorMessage(e, 'user')); }
+    finally { setBusy(false); }
+  }
+
   return <main className="cms shell">
-    <header className="cms-header"><a href="/">SAMBUNG</a><span>Content studio</span>{session?.authenticated && <Button type="button" className="cms-link" onClick={logout} disabled={busy}>Keluar</Button>}</header>
+    <header className="cms-header"><a href="/">SAMBUNG</a><span>Content studio</span>{session?.authenticated && <><span className="cms-who">{session.username} · {session.role === 'super_admin' ? 'super admin' : 'editor'}</span><Button type="button" className="cms-link" onClick={logout} disabled={busy}>Keluar</Button></>}</header>
     {loading ? <p>Memuat CMS…</p> : !session ? <div><p role="alert">{error}</p><Button type="button" onClick={boot}>Coba lagi</Button></div> : !session.authenticated ? <section className="cms-login">
       <h1>Masuk ke CMS.</h1><p>Kelola konten website dari komputer ini.</p>
       <form onSubmit={login}>
@@ -127,7 +145,7 @@ export default function Admin() {
         {error && <p role="alert" className="cms-error">{error}</p>}
         <Button className="cms-primary" type="submit" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</Button>
       </form>
-    </section> : <form onSubmit={save} className="cms-editor">
+    </section> : <><form onSubmit={save} className="cms-editor">
       <fieldset disabled={busy} className="cms-editor-fields">
       <div className="cms-title"><div><h1>Konten website.</h1><p>Ubah bahasa Indonesia dan Inggris sebelum menyimpan.</p></div><Button className="cms-primary" type="submit" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</Button></div>
       {error && <p role="alert" className="cms-error">{error}</p>}{notice && <p role="status" className="cms-notice">{notice}</p>}
@@ -154,6 +172,25 @@ export default function Admin() {
       </section>
       <Button className="cms-primary" type="submit" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
       </fieldset>
-    </form>}
+    </form>
+    {session.role === 'super_admin' && <section className="cms-section cms-accounts" aria-labelledby="accounts-title">
+      <h2 id="accounts-title">Akun CMS</h2>
+      <p>Hanya super admin yang bisa membuat akun baru.</p>
+      <ul className="cms-user-list">
+        {users.map((user) => <li key={user.username}><strong>{user.username}</strong><span>{user.role === 'super_admin' ? 'super admin' : 'editor'}</span></li>)}
+      </ul>
+      <form className="cms-account-form" onSubmit={createAccount}>
+        <label className="cms-field"><span>Username</span><Input value={account.username} autoComplete="off" pattern="[A-Za-z0-9._-]{3,32}" onChange={(e) => setAccount({ ...account, username: e.target.value })} required /></label>
+        <label className="cms-field"><span>Password (minimal 12 karakter)</span><Input type="password" value={account.password} autoComplete="new-password" minLength={12} onChange={(e) => setAccount({ ...account, password: e.target.value })} required /></label>
+        <label className="cms-field"><span>Role</span>
+          <select className="cms-select" value={account.role} onChange={(e) => setAccount({ ...account, role: e.target.value })}>
+            <option value="editor">Editor</option>
+            <option value="super_admin">Super admin</option>
+          </select>
+        </label>
+        <Button className="cms-primary" type="submit" disabled={busy}>{busy ? 'Membuat…' : 'Buat akun'}</Button>
+      </form>
+    </section>}
+    </>}
   </main>;
 }

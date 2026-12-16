@@ -31,6 +31,13 @@
 .cms-preview { display: block; max-width: min(100%, 28rem); max-height: 18rem; margin-block: 1rem; object-fit: contain; }
 .cms .cms-error { color: #ffb6ae; margin-block: 1rem; }
 .cms .cms-notice { color: var(--accent); margin-block: 1rem; }
+.cms .cms-who { color: var(--muted); font-size: .875rem; margin-left: auto; }
+.cms .cms-who + .cms-link { margin-left: 0; }
+.cms-select { width: 100%; min-height: 44px; padding: .65rem .75rem; border: 1px solid #71817e; background: #171e20; color: var(--white); font: inherit; }
+.cms-user-list { list-style: none; padding: 0; margin: 1.25rem 0 2rem; display: grid; gap: .5rem; }
+.cms-user-list li { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--rule); padding-top: .5rem; }
+.cms-user-list span { color: var(--muted); font-size: .875rem; }
+.cms-account-form { max-width: 26rem; }
 .cms-login { max-width: 30rem; padding: clamp(1.5rem, 4vw, 2.5rem); border: 1px solid var(--rule); background: #131a1c; }
 .cms button, .cms input, .cms textarea { border-radius: .25rem; }
 .cms button { font: inherit; border-color: #71817e; }

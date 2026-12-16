@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { connect } from '@tidbcloud/serverless';
 import { dbUrl } from './db.js';
+import { hashPassword } from './password.js';
 
 const env = process.env;
 const target = env.DB_DATABASE;
@@ -23,3 +24,20 @@ for (const statement of sql.split(';').map((s) => s.replace(/^--.*$/gm, '').trim
 }
 const tables = await db.execute('SHOW TABLES');
 console.log('migrated:', tables.map((row) => Object.values(row)[0]).join(', '));
+
+// Existing databases: add session user columns when missing (TiDB has no ADD COLUMN IF NOT EXISTS).
+for (const column of ['username VARCHAR(64) NULL', 'role VARCHAR(20) NULL']) {
+  try { await db.execute(`ALTER TABLE cms_sessions ADD COLUMN ${column}`); }
+  catch (error) { if (!/Duplicate column/i.test(error.message || '')) throw error; }
+}
+
+// Seed the super admin from environment variables when no account with that name exists yet.
+if (env.CMS_USERNAME && env.CMS_PASSWORD) {
+  const existing = await db.execute('SELECT id FROM cms_users WHERE username = ?', [env.CMS_USERNAME]);
+  if (Array.isArray(existing) && existing.length === 0) {
+    if (env.CMS_PASSWORD.length < 12) throw new Error('CMS_PASSWORD must be at least 12 characters');
+    const hash = await hashPassword(env.CMS_PASSWORD);
+    await db.execute('INSERT INTO cms_users (username, password_hash, role, created_by) VALUES (?, ?, ?, ?)', [env.CMS_USERNAME, hash, 'super_admin', 'seed']);
+    console.log(`seeded super_admin ${env.CMS_USERNAME}`);
+  }
+}

@@ -16,7 +16,9 @@ if (migrated.status !== 0) throw new Error(`migrate failed: ${migrated.stderr}`)
 const admin = connect({ url: dbUrl({ ...testEnv, DB_DATABASE: source.DB_DATABASE }) });
 await admin.execute(`CREATE DATABASE IF NOT EXISTS \`${testEnv.DB_DATABASE}\``);
 const conn = connect({ url: dbUrl(testEnv) });
-for (const table of ['site_content', 'site_assets', 'cms_sessions', 'cms_login_attempts']) await conn.execute(`DELETE FROM ${table}`);
+for (const table of ['site_content', 'site_assets', 'cms_sessions', 'cms_login_attempts', 'cms_users']) await conn.execute(`DELETE FROM ${table}`);
+const reseed = spawnSync(process.execPath, ['--env-file=.env', 'server/migrate.js'], { env: testEnv, encoding: 'utf8' });
+if (reseed.status !== 0) throw new Error(`reseed failed: ${reseed.stderr}`);
 
 const base = 'http://localhost:18787';
 const origin = 'http://localhost:5173';
@@ -59,9 +61,11 @@ try {
     assert.equal((await request('/api/login', 'POST', { username: 'tester', password: 'synthetic-test-password' }, { origin: 'http://evil.localhost:5173' })).status, 403);
 
     const oldCookie = cookie;
-    const login = await request('/api/login', 'POST', { username: 'tester', password: 'synthetic-test-password' });
+    const login = await request('/api/login', 'POST', { username: 'tester', password: 'synthetic-test-password' }, { 'cf-connecting-ip': '10.0.0.1' });
     assert.equal(login.status, 200);
     assert.equal(login.body.authenticated, true);
+    assert.equal(login.body.role, 'super_admin');
+    assert.equal(login.body.username, 'tester');
     assert.notEqual(cookie, oldCookie);
     csrf = login.body.csrfToken;
 
@@ -118,11 +122,46 @@ try {
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 412]);
     assert.ok(['Editor A', 'Editor B'].includes((await request('/api/content')).body.id.heroTitle));
 
+    // showcase item with uploaded image and bilingual description
+    const latest = await request('/api/content');
+    const withShowcase = structuredClone(latest.body);
+    withShowcase.showcase.push({ id: 'proyek-demo', image: url, year: '2026', idText: { title: 'Proyek demo', caption: 'Deskripsi demo' }, enText: { title: 'Demo project', caption: 'Demo description' } });
+    const showcasePut = await request('/api/content', 'PUT', withShowcase, { 'if-match': latest.headers.get('etag') });
+    if (showcasePut.status !== 200) { assert.equal(showcasePut.status, 200, serverLog); }
+    const publicAfter = await request('/api/content');
+    assert.equal(publicAfter.body.showcase.length, 1);
+    assert.equal(publicAfter.body.showcase[0].image, url);
+    assert.equal(publicAfter.body.showcase[0].enText.caption, 'Demo description');
+
+    // super_admin account management
+    const users = await request('/api/users');
+    assert.equal(users.status, 200);
+    assert.ok(users.body.users.some((u) => u.username === 'tester' && u.role === 'super_admin'));
+    assert.equal((await request('/api/users', 'POST', { username: 'editor1', password: 'short', role: 'editor' })).status, 422);
+    assert.equal((await request('/api/users', 'POST', { username: 'editor1', password: 'editor-password-123', role: 'owner' })).status, 422);
+    assert.equal((await request('/api/users', 'POST', { username: 'editor1', password: 'editor-password-123', role: 'editor' })).status, 201);
+    assert.equal((await request('/api/users', 'POST', { username: 'editor1', password: 'editor-password-123', role: 'editor' })).status, 409);
+    assert.equal((await request('/api/logout', 'POST')).status, 200);
+
+    // editor login: can edit + upload, cannot manage users
+    cookie = ''; csrf = '';
+    const esess = await request('/api/session'); csrf = esess.body.csrfToken;
+    const elogin = await request('/api/login', 'POST', { username: 'editor1', password: 'editor-password-123' }, { 'cf-connecting-ip': '10.0.0.2' });
+    assert.equal(elogin.status, 200);
+    assert.equal(elogin.body.role, 'editor');
+    csrf = elogin.body.csrfToken;
+    assert.equal((await request('/api/users')).status, 403);
+    assert.equal((await request('/api/users', 'POST', { username: 'x2', password: 'x-password-1234', role: 'editor' })).status, 403);
+    const econtent = await request('/api/content');
+    const edited = structuredClone(econtent.body);
+    edited.en.heroTitle = 'Edited by editor';
+    assert.equal((await request('/api/content', 'PUT', edited, { 'if-match': econtent.headers.get('etag') })).status, 200);
+    assert.equal((await multipart(png, 'image/png')).status, 201);
     assert.equal((await request('/api/logout', 'POST')).status, 200);
     assert.equal((await request('/api/content', 'PUT', current.body, { 'if-match': etag })).status, 403);
   });
 } finally {
   child.kill();
   await once(child, 'exit').catch(() => {});
-  for (const table of ['site_content', 'site_assets', 'cms_sessions', 'cms_login_attempts']) await conn.execute(`DELETE FROM ${table}`).catch(() => {});
+  for (const table of ['site_content', 'site_assets', 'cms_sessions', 'cms_login_attempts', 'cms_users']) await conn.execute(`DELETE FROM ${table}`).catch(() => {});
 }
