@@ -172,6 +172,23 @@ export async function handle(request, env) {
       return json(content, 200, { ETag: `"${version}"` });
     }
 
+    if (pathname === '/api/health' && request.method === 'GET') {
+      const keys = ['DB_HOST', 'DB_PORT', 'DB_USERNAME', 'DB_PASSWORD', 'DB_DATABASE', 'CMS_USERNAME', 'CMS_PASSWORD'];
+      const missing = keys.filter((key) => !env[key]);
+      const dbKeys = ['DB_HOST', 'DB_PORT', 'DB_USERNAME', 'DB_PASSWORD', 'DB_DATABASE'];
+      let database = dbKeys.some((key) => missing.includes(key)) ? 'missing-env' : 'ok';
+      if (database === 'ok') {
+        try {
+          const conn = db(env);
+          const [row] = await rows(conn, 'SELECT 1 AS ok');
+          if (String(row?.ok) !== '1') database = 'unexpected';
+        } catch (error) {
+          database = `error: ${String(error?.message || error).replace(/mysql:\/\/[^@]*@/g, 'mysql://***@').slice(0, 140)}`;
+        }
+      }
+      return json({ worker: 'sambungin', missing, database, origins: env.ALLOWED_ORIGINS || null }, database === 'ok' ? 200 : 503);
+    }
+
     if (pathname === '/api/session' && request.method === 'GET') {
       const conn = db(env);
       const now = Date.now();
