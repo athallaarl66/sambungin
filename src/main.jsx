@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { motion, useScroll, useTransform } from 'motion/react';
 import BlurText from './components/BlurText.jsx';
+import MicroSlats from './components/MicroSlats.jsx';
 import symbol from '../web-assets/sambung-symbol-dark.png';
 import { defaults, labels } from './content.js';
 import './editorial.css';
@@ -58,6 +59,30 @@ function Hero() {
     return () => preference.removeEventListener('change', update);
   }, []);
   return <section className="hero" aria-labelledby="judul">
+    <div className="hero-field" aria-hidden="true">
+      <MicroSlats
+        preset="tide"
+        color="#43b0a8"
+        glintColor="#9be7e0"
+        backgroundColor="transparent"
+        slatWidth={9}
+        slatHeight={28}
+        gap={5}
+        roundness={0.65}
+        speed={0.35}
+        scale={1.2}
+        glint={0.45}
+        contrast={1.2}
+        perspective={0.55}
+        fog={0.6}
+        cursorStrength={0.8}
+        cursorSize={46}
+        swirl={0.6}
+        trail={1.6}
+        intro
+        introDuration={1.8}
+      />
+    </div>
     <div className="hero-content shell">
       <h1 id="judul">{content.heroTitle}</h1>
       {reducedMotion ? <p className="lead">{content.heroLead}</p> : <BlurText key={content.heroLead} className="lead" text={content.heroLead} trigger="load" delay={18} blur={3} distance={8} stepDuration={0.3} /> }
