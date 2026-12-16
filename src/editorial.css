@@ -102,12 +102,41 @@ h3 { font: 600 var(--h3)/1.3 'League Spartan', Arial, sans-serif; }
 .service-list li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: .3rem 1.25rem; border-top: 1px solid #a6aba3; padding-block: 1.15rem; }
 .service-list li:last-child { border-bottom: 1px solid #a6aba3; }
 .service-list p { color: #43504f; max-width: 45ch; }
-.footer { padding-bottom: 0; }
+.footer { padding-bottom: calc(clamp(1.25rem, 3vw, 1.75rem) + env(safe-area-inset-bottom)); }
 .footer-main { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; }
 .footer-main p, .footer-rail .label { color: var(--muted); }
-.footer-rail { border-top: 1px solid var(--rule); margin-top: clamp(2.75rem, 6vw, 5rem); }
-.footer-rail .arrow { rotate: 180deg; }
-.footer-rail a:hover .arrow { translate: 0 -3px; }
+.footer-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  border-top: 1px solid var(--rule);
+  margin-top: clamp(2rem, 4.5vw, 3.75rem);
+  padding-block: 1.1rem;
+}
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--white);
+}
+.footer-brand img {
+  display: block;
+  height: 2.25rem;
+  width: auto;
+  margin-left: -0.625rem;
+}
+.footer-tagline {
+  font-family: 'League Spartan', Arial, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.footer-copy {
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
 
 @media (max-width: 52rem) {
   .services-grid, .demo { gap: 2.25rem; }

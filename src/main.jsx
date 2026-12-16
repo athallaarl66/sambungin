@@ -55,8 +55,28 @@ function SiteNav() {
       ],
     },
   ], [content, language, t]);
+  const links = [
+    ['#showcase', t.work],
+    ['#layanan', t.services],
+    ['#kontak', t.contact],
+  ];
+  const mainLabel = language === 'id' ? 'Navigasi utama' : 'Main navigation';
   return <header className="site-nav">
+    <div className="site-nav-desktop">
+      <a className="nav-brand" href="#awal" aria-label={language === 'id' ? 'Sambung, ke awal' : 'Sambung, back to top'}>
+        <img src={symbol} alt="" width="36" height="36" />
+      </a>
+      <nav className="site-links" aria-label={mainLabel}>
+        {links.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+      </nav>
+      <div className="lang-switch" role="group" aria-label={t.navLangLabel}>
+        <button type="button" lang="id" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>ID</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+      </div>
+    </div>
     <CardNav
+      className="site-nav-mobile"
       logo={<span className="nav-brand"><img src={symbol} alt="" width="30" height="30" /></span>}
       logoAlt={language === 'id' ? 'Sambung, ke awal' : 'Sambung, back to top'}
       logoHref="#awal"
@@ -69,7 +89,7 @@ function SiteNav() {
       bounce={0.16}
       speed={0.9}
       cardHeight={188}
-      ariaLabel={language === 'id' ? 'Navigasi utama' : 'Main navigation'}
+      ariaLabel={mainLabel}
       menuOpenLabel={t.menu}
       menuCloseLabel={t.close}
       style={{ '--cn-max': 'none' }}
@@ -259,7 +279,10 @@ function App() {
         <a className="button-primary footer-cta" href={contactHref}>{t.cta} <Arrow /></a>
         <p className="footer-mail">{t.ctaNote} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       </div>
-      <div className="footer-rail"><a className="line-link" href="#awal">{t.back} <Arrow down /></a><span className="label">Sambung</span></div>
+      <div className="footer-rail">
+        <div className="footer-brand"><img src={symbol} alt="Sambung" width="36" height="36" /><span className="footer-tagline">{t.tagline}</span></div>
+        <span className="footer-copy">© {new Date().getFullYear()} Sambung</span>
+      </div>
     </footer>
   </ContentContext.Provider></LanguageContext.Provider>;
 }

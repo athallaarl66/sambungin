@@ -1,15 +1,23 @@
-name = "sambung"
+name = "sambungin"
 compatibility_date = "2026-12-01"
 main = "worker/index.js"
 
 [build]
 command = "npm run build"
 
+[vars]
+ALLOWED_ORIGINS = "https://sambungin.athalla-works.workers.dev,http://localhost:5173"
+APP_ORIGIN = "https://sambungin.athalla-works.workers.dev"
+DB_HOST = "gateway01.ap-southeast-1.prod.aws.tidbcloud.com"
+DB_PORT = "4000"
+DB_DATABASE = "sambung"
+CMS_USERNAME = "admin"
+
 [assets]
 directory = "./dist"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*", "/uploads/*"]
 
-# Variables and secrets live on the Cloudflare Worker named "sambung":
-# npx wrangler secret put DB_PASSWORD
-# DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_DATABASE, CMS_USERNAME, CMS_PASSWORD
+# Secrets (set once on the Cloudflare Worker "sambungin" via dashboard
+# Settings -> Variables and Secrets, or `npx wrangler secret put <NAME>`):
+# DB_USERNAME, DB_PASSWORD, CMS_PASSWORD
