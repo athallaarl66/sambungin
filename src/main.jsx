@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { motion, useScroll, useTransform } from 'motion/react';
 import BlurText from './components/BlurText.jsx';
 import MicroSlats from './components/MicroSlats.jsx';
+import MorphSlider from './components/MorphSlider.jsx';
+import CardNav from './components/CardNav.jsx';
 import symbol from '../web-assets/sambung-symbol-dark.png';
 import { defaults, labels } from './content.js';
 import './editorial.css';
@@ -22,29 +24,60 @@ function Arrow({ down = false }) {
   </svg>;
 }
 
-function Header() {
-  const [open, setOpen] = useState(false);
+function SiteNav() {
   const { language, setLanguage, t } = useLanguage();
-  const sections = [['showcase', t.work], ['layanan', t.services], ['kontak', t.contact]];
-  const toggle = useRef(null);
-  return <header className="header shell" onKeyDown={(event) => {
-    if (event.key === 'Escape' && open) {
-      setOpen(false);
-      toggle.current.focus();
-    }
-  }}>
-    <a className="brand" href="#awal" aria-label="Sambung, ke awal" onClick={() => setOpen(false)}>
-      <img src={symbol} alt="" width="46" height="46" /> <span>SAMBUNG</span>
-    </a>
-    <button className="menu-toggle" type="button" ref={toggle} aria-expanded={open} aria-controls="navigasi" onClick={() => setOpen(!open)}>
-      {open ? t.close : t.menu} <span className="menu-mark" aria-hidden="true" />
-    </button>
-    <nav id="navigasi" aria-label="Navigasi utama" data-open={open}>
-      {sections.map(([id, text]) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>{text}</a>)}
-      <div className="language" role="group" aria-label="Language / Bahasa">
-        <button type="button" lang="id" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>ID</button><span aria-hidden="true">/</span><button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
-      </div>
-    </nav>
+  const content = useContent();
+  const items = React.useMemo(() => [
+    {
+      label: t.work,
+      description: t.navWorkDesc,
+      links: [
+        { label: t.navShowcase, href: '#showcase' },
+        { label: t.navDemo, href: '#demo' },
+      ],
+    },
+    {
+      label: t.services,
+      description: t.navServicesDesc,
+      links: content.services.map((service) => ({ label: service.title, href: '#layanan' })),
+    },
+    {
+      label: t.contact,
+      description: t.navContactDesc,
+      links: [{ label: CONTACT_EMAIL, href: contactHref }],
+    },
+    {
+      label: t.navLangLabel,
+      description: t.navLangDesc,
+      links: [
+        { label: `Indonesia${language === 'id' ? ` · ${t.langCurrent}` : ''}`, ariaLabel: 'Ganti bahasa ke Indonesia' },
+        { label: `English${language === 'en' ? ` · ${t.langCurrent}` : ''}`, ariaLabel: 'Switch language to English' },
+      ],
+    },
+  ], [content, language, t]);
+  return <header className="site-nav">
+    <CardNav
+      logo={<span className="nav-brand"><img src={symbol} alt="" width="30" height="30" /></span>}
+      logoAlt={language === 'id' ? 'Sambung, ke awal' : 'Sambung, back to top'}
+      logoHref="#awal"
+      items={items}
+      theme="dark"
+      surface="glass"
+      openOn="click"
+      cardEffect="rise"
+      stagger={0.1}
+      bounce={0.16}
+      speed={0.9}
+      cardHeight={188}
+      ariaLabel={language === 'id' ? 'Navigasi utama' : 'Main navigation'}
+      menuOpenLabel={t.menu}
+      menuCloseLabel={t.close}
+      style={{ '--cn-max': 'none' }}
+      onLinkClick={(link) => {
+        if (link.label.startsWith('Indonesia')) setLanguage('id');
+        else if (link.label.startsWith('English')) setLanguage('en');
+      }}
+    />
   </header>;
 }
 
@@ -84,8 +117,8 @@ function Hero() {
       />
     </div>
     <div className="hero-content shell">
-      <h1 id="judul">{content.heroTitle}</h1>
-      {reducedMotion ? <p className="lead">{content.heroLead}</p> : <BlurText key={content.heroLead} className="lead" text={content.heroLead} trigger="load" delay={18} blur={3} distance={8} stepDuration={0.3} /> }
+      {reducedMotion ? <h1 id="judul">{content.heroTitle}</h1> : <BlurText as="h1" id="judul" key={content.heroTitle} text={content.heroTitle} trigger="load" effect="blur" delay={35} blur={5} distance={16} stepDuration={0.4} />}
+      {reducedMotion ? <p className="lead">{content.heroLead}</p> : <BlurText key={content.heroLead} effect="focus" className="lead" text={content.heroLead} trigger="load" delay={40} blur={4} distance={0} stepDuration={0.35} /> }
       <div className="hero-cta">
         <a className="button-primary" href={contactHref}>{t.cta} <Arrow /></a>
         <a className="line-link hero-action" href="#showcase">{t.explore} <Arrow down /></a>
@@ -142,14 +175,53 @@ function Services() {
 
 function Showcase({ projects }) {
   const { language, t } = useLanguage();
+  const visual = React.useMemo(() => projects.filter((item) => item.image), [projects]);
+  const slides = React.useMemo(
+    () => visual.map((item) => ({ image: item.image, caption: item[`${language}Text`]?.title || '' })),
+    [visual, language],
+  );
+  const [active, setActive] = useState(0);
+  const index = Math.min(active, Math.max(0, visual.length - 1));
+  const current = visual[index];
+  useEffect(() => { if (active >= visual.length) setActive(0); }, [active, visual.length]);
+  const slideKey = visual.map((item) => item.image).join('|');
+
   return <section className="showcase shell section" id="showcase" tabIndex={-1} aria-labelledby="showcase-title">
     <div className="showcase-head"><h2 id="showcase-title">{t.projects}</h2><span className="showcase-count">{String(projects.length).padStart(2, '0')}</span></div>
-    {projects.length === 0 ? <p className="showcase-empty">{t.empty}</p> : <div className="showcase-list">
-      {projects.map((item) => <article className="showcase-item" key={item.id}>
-        {item.image ? <img src={item.image} alt={item[`${language}Text`]?.title || t.projectImage} loading="lazy" /> : <div className="showcase-placeholder">{t.noImage}</div>}
-        <div className="showcase-meta"><p>{item.year}</p><h3>{item[`${language}Text`]?.title}</h3><p>{item[`${language}Text`]?.caption}</p></div>
-      </article>)}
-    </div>}
+    {projects.length === 0 ? <p className="showcase-empty">{t.empty}</p>
+      : visual.length === 0 ? <div className="showcase-list">
+        {projects.map((item) => <article className="showcase-item" key={item.id}>
+          <div className="showcase-placeholder">{t.noImage}</div>
+          <div className="showcase-meta"><p>{item.year}</p><h3>{item[`${language}Text`]?.title}</h3><p>{item[`${language}Text`]?.caption}</p></div>
+        </article>)}
+      </div>
+      : <>
+        <div className="showcase-slider">
+          <MorphSlider
+            key={slideKey}
+            className="showcase-morph"
+            items={slides}
+            transition="melt"
+            duration={1.05}
+            intensity={0.5}
+            aberration={0.3}
+            drift={0.35}
+            autoplay={slides.length > 1}
+            autoplayDelay={5}
+            loop
+            showCaptions={false}
+            showControls={slides.length > 1}
+            radius={4}
+            overlayColor="#0c1012"
+            onIndexChange={setActive}
+          />
+        </div>
+        <div className="showcase-detail">
+          <p className="showcase-detail-meta"><span>{current?.year}</span><span>{String(index + 1).padStart(2, '0')} / {String(visual.length).padStart(2, '0')}</span></p>
+          <h3>{current?.[`${language}Text`]?.title}</h3>
+          <p className="showcase-caption">{current?.[`${language}Text`]?.caption}</p>
+        </div>
+      </>}
   </section>;
 }
 
@@ -174,11 +246,12 @@ function App() {
     }).catch(error => { if (error.name !== 'AbortError') setFailed(true); });
     return () => controller.abort();
   }, [attempt]);
+  const showcase = data.showcase ?? defaults.showcase ?? [];
   return <LanguageContext.Provider value={{ language, setLanguage, t }}><ContentContext.Provider value={data[language] ?? defaults[language]}>
     {failed && <div className="content-warning" role="status">{t.unavailable} <button type="button" onClick={() => retry(attempt + 1)}>{t.retry}</button></div>}
     <a href="#isi" className="skip-link">{t.skip}</a>
-    <div id="awal"><Header /></div>
-    <main id="isi" tabIndex={-1}><Hero /><Showcase projects={data.showcase ?? []} /><Services /><StockDemo /></main>
+    <div id="awal"><SiteNav /></div>
+    <main id="isi" tabIndex={-1}><Hero /><Showcase projects={showcase} /><Services /><StockDemo /></main>
     <footer className="footer shell" id="kontak" tabIndex={-1} aria-labelledby="contact-title">
       <div className="footer-main">
         <h2 id="contact-title">{t.contactTitle}</h2>

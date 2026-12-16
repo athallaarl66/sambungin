@@ -1,7 +1,5 @@
-'use client';
-
 import { motion, MotionConfig } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 const AXES = {
   top: ['y', -1],
@@ -173,6 +171,7 @@ const startPhase = trigger =>
 
 const BlurText = ({
   text = '',
+  id,
   delay = 200,
   className = '',
   animateBy = 'words',
@@ -193,7 +192,8 @@ const BlurText = ({
   loopDelay = 2,
   color,
   fromColor,
-  focusOnHover = false
+  focusOnHover = false,
+  as: Tag = 'p'
 }) => {
   const ref = useRef(null);
   const [phase, setPhase] = useState(() => startPhase(trigger));
@@ -371,7 +371,8 @@ const BlurText = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <p
+      <Tag
+        id={id}
         ref={ref}
         className={className}
         style={{ display: 'flex', flexWrap: 'wrap', color, cursor: trigger === 'click' ? 'pointer' : undefined }}
@@ -389,7 +390,7 @@ const BlurText = ({
             {indices.map(renderPiece)}
           </span>
         ))}
-      </p>
+      </Tag>
     </MotionConfig>
   );
 };
