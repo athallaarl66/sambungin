@@ -6,6 +6,30 @@ import './admin.css';
 
 const limits = { heroTitle: 200, heroLead: 2000, servicesTitle: 200, servicesIntro: 2000 };
 
+const panels = {
+  hero: { title: 'Hero', desc: 'Judul dan paragraf pembuka di halaman depan.' },
+  services: { title: 'Layanan', desc: 'Daftar layanan yang tampil di bagian Layanan.' },
+  showcase: { title: 'Showcase', desc: 'Proyek yang tampil di slider showcase beserta stack teknologinya.' },
+  accounts: { title: 'Akun CMS', desc: 'Kelola akses ke content studio.' },
+};
+
+function normalizeContent(data) {
+  const next = structuredClone(data);
+  next.showcase = (next.showcase || []).map((item) => ({
+    ...item,
+    stack: Array.isArray(item.stack) ? item.stack : [],
+  }));
+  return next;
+}
+
+function splitStack(text) {
+  return text
+    .split(',')
+    .map((part) => part.trim().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 20);
+}
+
 async function request(path, options = {}) {
   const response = await fetch(path, { credentials: 'same-origin', ...options });
   const body = await response.json();
@@ -35,6 +59,22 @@ function Field({ label, value, onChange, maxLength = 2000, multiline = false }) 
   return <label className="cms-field"><span>{label}</span><Tag value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxLength} required /></label>;
 }
 
+function StackInput({ value, onChange }) {
+  const [text, setText] = useState(() => (value || []).join(', '));
+  const list = value || [];
+  function commit(nextText, normalize = false) {
+    const tags = splitStack(nextText);
+    setText(normalize ? tags.join(', ') : nextText);
+    onChange(tags);
+  }
+  return <div className="cms-field">
+    <span>Stack / teknologi</span>
+    <Input value={text} maxLength={600} placeholder="Laravel, MySQL, Vite" onChange={(e) => commit(e.target.value)} onBlur={() => commit(text, true)} />
+    <span className="cms-hint">Pisahkan dengan koma. Maksimal 20 item, 40 karakter per item. Tampil sebagai chip di bawah deskripsi showcase.</span>
+    {list.length > 0 && <ul className="cms-chips" aria-label="Preview stack">{list.map((tag, i) => <li key={`${tag}-${i}`}>{tag}</li>)}</ul>}
+  </div>;
+}
+
 export default function Admin() {
   const [session, setSession] = useState(null);
   const [data, setData] = useState(null);
@@ -45,6 +85,7 @@ export default function Admin() {
   const [error, setError] = useState('');
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [language, setLanguage] = useState('id');
+  const [panel, setPanel] = useState('hero');
   const [dirty, setDirty] = useState(false);
   const [users, setUsers] = useState([]);
   const [account, setAccount] = useState({ username: '', password: '', role: 'editor' });
@@ -53,7 +94,7 @@ export default function Admin() {
     setLoading(true); setError('');
     try {
       const [currentSession, currentData] = await Promise.all([request('/api/session'), request('/api/content', { returnVersion: true })]);
-      setSession(currentSession); setData(currentData.body); setVersion(currentData.version);
+      setSession(currentSession); setData(normalizeContent(currentData.body)); setVersion(currentData.version);
       if (currentSession.authenticated && currentSession.role === 'super_admin') {
         setUsers((await request('/api/users')).users);
       }
@@ -72,6 +113,7 @@ export default function Admin() {
     try {
       const next = await request('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken }, body: JSON.stringify(credentials) });
       setSession(next); setCredentials({ username: '', password: '' });
+      if (next.role === 'super_admin') setUsers((await request('/api/users')).users);
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   }
@@ -99,10 +141,13 @@ export default function Admin() {
         setLanguage(locale); setError(`Lengkapi judul, deskripsi, dan layanan pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
       }
     }
+    if (data.showcase.some((item) => item.stack.some((tag) => !tag.trim() || tag.length > 40))) {
+      setError('Stack tidak valid: maksimal 20 item, 40 karakter per item.'); return;
+    }
     setBusy(true);
     try {
       const saved = await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken, 'If-Match': version }, body: JSON.stringify(data), returnVersion: true });
-      setData(saved.body); setVersion(saved.version); setDirty(false); setNotice('Konten disimpan. Muat ulang website untuk melihat perubahan.');
+      setData(normalizeContent(saved.body)); setVersion(saved.version); setDirty(false); setNotice('Konten disimpan. Muat ulang website untuk melihat perubahan.');
     } catch (e) {
       if (e.status === 412) setError('Konten sudah diubah di tempat lain. Salin perubahan ini sebelum memuat ulang halaman.');
       else if (!([401, 403].includes(e.status) && await recoverSession())) setError(errorMessage(e, 'save'));
@@ -135,62 +180,134 @@ export default function Admin() {
     finally { setBusy(false); }
   }
 
-  return <main className="cms shell">
-    <header className="cms-header"><a href="/">SAMBUNG</a><span>Content studio</span>{session?.authenticated && <><span className="cms-who">{session.username} · {session.role === 'super_admin' ? 'super admin' : 'editor'}</span><Button type="button" className="cms-link" onClick={logout} disabled={busy}>Keluar</Button></>}</header>
-    {loading ? <p>Memuat CMS…</p> : !session ? <div><p role="alert">{error}</p><Button type="button" onClick={boot}>Coba lagi</Button></div> : !session.authenticated ? <section className="cms-login">
-      <h1>Masuk ke CMS.</h1><p>Kelola konten website dari komputer ini.</p>
+  const brandHeader = <header className="cms-header"><a href="/">SAMBUNG</a><span>Content studio</span></header>;
+
+  if (loading) return <main className="cms shell">{brandHeader}<p>Memuat CMS…</p></main>;
+  if (!session) return <main className="cms shell">{brandHeader}<div><p role="alert" className="cms-error">{error}</p><Button type="button" onClick={boot}>Coba lagi</Button></div></main>;
+  if (!session.authenticated) return <main className="cms shell">
+    {brandHeader}
+    <section className="cms-login">
+      <h1>Masuk ke CMS.</h1><p>Kelola konten website Sambung.</p>
       <form onSubmit={login}>
         <label className="cms-field"><span>Username</span><Input name="username" autoComplete="username" value={credentials.username} onChange={(e) => setCredentials({ ...credentials, username: e.target.value })} required /></label>
         <label className="cms-field"><span>Password</span><Input name="password" type="password" autoComplete="current-password" value={credentials.password} onChange={(e) => setCredentials({ ...credentials, password: e.target.value })} required /></label>
         {error && <p role="alert" className="cms-error">{error}</p>}
         <Button className="cms-primary" type="submit" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</Button>
       </form>
-    </section> : <><form onSubmit={save} className="cms-editor">
-      <fieldset disabled={busy} className="cms-editor-fields">
-      <div className="cms-title"><div><h1>Konten website.</h1><p>Ubah bahasa Indonesia dan Inggris sebelum menyimpan.</p></div><Button className="cms-primary" type="submit" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</Button></div>
-      {error && <p role="alert" className="cms-error">{error}</p>}{notice && <p role="status" className="cms-notice">{notice}</p>}
-      <div className="cms-tabs" role="group" aria-label="Bahasa konten"><Button type="button" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>Indonesia</Button><Button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</Button></div>
-      <section className="cms-section"><h2>Homepage · {language.toUpperCase()}</h2>
-        {Object.entries({ heroTitle: 'Judul utama', heroLead: 'Deskripsi utama', servicesTitle: 'Judul layanan', servicesIntro: 'Pengantar layanan' }).map(([key, title]) => <Field key={key} label={title} value={data[language][key]} maxLength={limits[key]} multiline={key.endsWith('Lead') || key.endsWith('Intro')} onChange={(value) => update((next) => { next[language][key] = value; })} />)}
-        <h3>Layanan</h3>{data[language].services.map((item, index) => <div className="cms-service" key={index}>
-          <Field label={`Nama layanan ${index + 1}`} value={item.title} maxLength={200} onChange={(value) => update((next) => { next[language].services[index].title = value; })} />
-          <Field label="Deskripsi" value={item.description} multiline onChange={(value) => update((next) => { next[language].services[index].description = value; })} />
-        </div>)}
-      </section>
-      <section className="cms-section"><div className="cms-section-heading"><div><h2>Showcase</h2><p>Proyek ditampilkan setelah konten disimpan. Isi judul dan caption dalam kedua bahasa.</p></div><Button type="button" onClick={() => update((next) => next.showcase.push({ id: crypto.randomUUID(), image: '', year: '', idText: { title: '', caption: '' }, enText: { title: '', caption: '' } }))} disabled={busy || data.showcase.length >= 100}>Tambah proyek</Button></div>
-        {data.showcase.length === 0 && <p>Belum ada proyek.</p>}
-        {data.showcase.map((item, index) => <article className="cms-project" key={item.id}>
-          <div className="cms-project-heading"><h3>{item[`${language}Text`].title || `Proyek ${index + 1}`}</h3><Button type="button" onClick={() => { if (window.confirm('Hapus proyek ini dari daftar?')) update((next) => { next.showcase = next.showcase.filter((entry) => entry.id !== item.id); }); }}>Hapus proyek</Button></div>
-          {item.image && <img src={item.image} alt="" className="cms-preview" />}
-          <label className="cms-field"><span>Gambar proyek · PNG, JPEG, WebP maksimal 5 MB</span><Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => upload(event, item.id)} /></label>
-          <label className="cms-field"><span>Tahun / keterangan singkat</span><Input value={item.year} maxLength={20} onChange={(e) => update((next) => { next.showcase[index].year = e.target.value; })} /></label>
-          {['id', 'en'].map((locale) => <fieldset key={locale}><legend>{locale === 'id' ? 'Indonesia' : 'English'}</legend>
-            <Field label="Judul" value={item[`${locale}Text`].title} maxLength={200} onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].title = value; })} />
-            <Field label="Caption" value={item[`${locale}Text`].caption} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].caption = value; })} />
-          </fieldset>)}
-        </article>)}
-      </section>
-      <Button className="cms-primary" type="submit" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
-      </fieldset>
-    </form>
-    {session.role === 'super_admin' && <section className="cms-section cms-accounts" aria-labelledby="accounts-title">
-      <h2 id="accounts-title">Akun CMS</h2>
-      <p>Hanya super admin yang bisa membuat akun baru.</p>
-      <ul className="cms-user-list">
-        {users.map((user) => <li key={user.username}><strong>{user.username}</strong><span>{user.role === 'super_admin' ? 'super admin' : 'editor'}</span></li>)}
-      </ul>
-      <form className="cms-account-form" onSubmit={createAccount}>
-        <label className="cms-field"><span>Username</span><Input value={account.username} autoComplete="off" pattern="[A-Za-z0-9._-]{3,32}" onChange={(e) => setAccount({ ...account, username: e.target.value })} required /></label>
-        <label className="cms-field"><span>Password (minimal 12 karakter)</span><Input type="password" value={account.password} autoComplete="new-password" minLength={12} onChange={(e) => setAccount({ ...account, password: e.target.value })} required /></label>
-        <label className="cms-field"><span>Role</span>
-          <select className="cms-select" value={account.role} onChange={(e) => setAccount({ ...account, role: e.target.value })}>
-            <option value="editor">Editor</option>
-            <option value="super_admin">Super admin</option>
-          </select>
-        </label>
-        <Button className="cms-primary" type="submit" disabled={busy}>{busy ? 'Membuat…' : 'Buat akun'}</Button>
-      </form>
-    </section>}
-    </>}
+    </section>
+  </main>;
+
+  const activePanel = panel === 'accounts' && session.role !== 'super_admin' ? 'hero' : panel;
+  const meta = panels[activePanel];
+  const localeServices = data[language].services;
+  const nav = [['hero', 'Hero'], ['services', 'Layanan', localeServices.length], ['showcase', 'Showcase', data.showcase.length]];
+  if (session.role === 'super_admin') nav.push(['accounts', 'Akun CMS', users.length]);
+
+  return <main className="cms cms-app">
+    <div className="cms-shell">
+      <aside className="cms-sidebar">
+        <div className="cms-brand"><a href="/" aria-label="Buka website Sambung">SAMBUNG</a><span>Content studio</span></div>
+        <nav className="cms-nav" aria-label="Bagian konten">
+          {nav.map(([id, label, count]) => <button key={id} type="button" aria-current={activePanel === id ? 'page' : undefined} onClick={() => { setPanel(id); setNotice(''); setError(''); }}>{label}{count !== undefined && <span className="cms-nav-count">{count}</span>}</button>)}
+        </nav>
+        <div className="cms-side-account">
+          <p><strong>{session.username}</strong><span>{session.role === 'super_admin' ? 'Super admin' : 'Editor'}</span></p>
+          <a className="cms-site-link" href="/">Lihat website ↗</a>
+          <Button type="button" onClick={logout} disabled={busy}>Keluar</Button>
+        </div>
+      </aside>
+
+      <div className="cms-main">
+        <header className="cms-topbar">
+          <div className="cms-topbar-title"><h1>{meta.title}</h1><p>{meta.desc}</p></div>
+          <div className="cms-topbar-actions">
+            {activePanel !== 'accounts' && <>
+              <div className="cms-tabs" role="group" aria-label="Bahasa konten">
+                <Button type="button" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>Indonesia</Button>
+                <Button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</Button>
+              </div>
+              <Button className="cms-primary" type="submit" form="cms-form" disabled={busy || !dirty}>{busy ? 'Menyimpan…' : 'Simpan perubahan'}</Button>
+            </>}
+          </div>
+        </header>
+        {error && <p role="alert" className="cms-error">{error}</p>}
+        {notice && <p role="status" className="cms-notice">{notice}</p>}
+
+        {activePanel === 'accounts' ? <section className="cms-panel" aria-labelledby="accounts-title">
+          <h2 id="accounts-title">Daftar akun</h2>
+          <p>Hanya super admin yang bisa membuat akun baru.</p>
+          <ul className="cms-user-list">
+            {users.map((user) => <li key={user.username}><strong>{user.username}</strong><span>{user.role === 'super_admin' ? 'Super admin' : 'Editor'}</span></li>)}
+          </ul>
+          <form className="cms-account-form" onSubmit={createAccount}>
+            <h3>Buat akun baru</h3>
+            <label className="cms-field"><span>Username</span><Input value={account.username} autoComplete="off" pattern="[A-Za-z0-9._-]{3,32}" onChange={(e) => setAccount({ ...account, username: e.target.value })} required /></label>
+            <label className="cms-field"><span>Password (minimal 12 karakter)</span><Input type="password" value={account.password} autoComplete="new-password" minLength={12} onChange={(e) => setAccount({ ...account, password: e.target.value })} required /></label>
+            <label className="cms-field"><span>Role</span>
+              <select className="cms-select" value={account.role} onChange={(e) => setAccount({ ...account, role: e.target.value })}>
+                <option value="editor">Editor</option>
+                <option value="super_admin">Super admin</option>
+              </select>
+            </label>
+            <Button className="cms-primary" type="submit" disabled={busy}>{busy ? 'Membuat…' : 'Buat akun'}</Button>
+          </form>
+        </section> : <form id="cms-form" onSubmit={save} className="cms-editor">
+          <fieldset disabled={busy} className="cms-editor-fields">
+            {activePanel === 'hero' && <section className="cms-panel" aria-label="Hero">
+              <Field label="Judul utama" value={data[language].heroTitle} maxLength={limits.heroTitle} onChange={(value) => update((next) => { next[language].heroTitle = value; })} />
+              <Field label="Deskripsi utama" value={data[language].heroLead} maxLength={limits.heroLead} multiline onChange={(value) => update((next) => { next[language].heroLead = value; })} />
+              <p className="cms-hint">Bahasa aktif: {language === 'id' ? 'Indonesia' : 'English'}. Ganti tab bahasa di kanan atas untuk mengisi versi lainnya.</p>
+            </section>}
+
+            {activePanel === 'services' && <section className="cms-panel" aria-label="Layanan">
+              <Field label="Judul layanan" value={data[language].servicesTitle} maxLength={limits.servicesTitle} onChange={(value) => update((next) => { next[language].servicesTitle = value; })} />
+              <Field label="Pengantar layanan" value={data[language].servicesIntro} maxLength={limits.servicesIntro} multiline onChange={(value) => update((next) => { next[language].servicesIntro = value; })} />
+              <div className="cms-section-heading">
+                <div><h2>Daftar layanan ({localeServices.length})</h2><p>Urutan di sini sama dengan urutan di halaman.</p></div>
+                <Button type="button" onClick={() => update((next) => { next[language].services.push({ title: '', description: '' }); })} disabled={busy || localeServices.length >= 30}>Tambah layanan</Button>
+              </div>
+              {localeServices.map((item, index) => <article className="cms-card" key={index}>
+                <div className="cms-card-head">
+                  <h3>{item.title || `Layanan ${index + 1}`}</h3>
+                  <Button type="button" onClick={() => { if (window.confirm('Hapus layanan ini?')) update((next) => { next[language].services.splice(index, 1); }); }} disabled={busy || localeServices.length <= 1}>Hapus layanan</Button>
+                </div>
+                <Field label={`Nama layanan ${index + 1}`} value={item.title} maxLength={200} onChange={(value) => update((next) => { next[language].services[index].title = value; })} />
+                <Field label="Deskripsi layanan" value={item.description} multiline onChange={(value) => update((next) => { next[language].services[index].description = value; })} />
+              </article>)}
+            </section>}
+
+            {activePanel === 'showcase' && <section className="cms-panel" aria-label="Showcase">
+              <div className="cms-section-heading">
+                <div><h2>Daftar proyek ({data.showcase.length})</h2><p>Isi judul dan caption dalam dua bahasa. Stack tampil sebagai chip di bawah deskripsi showcase.</p></div>
+                <Button type="button" onClick={() => update((next) => next.showcase.push({ id: crypto.randomUUID(), image: '', year: '', idText: { title: '', caption: '' }, enText: { title: '', caption: '' }, stack: [] }))} disabled={busy || data.showcase.length >= 100}>Tambah proyek</Button>
+              </div>
+              {data.showcase.length === 0 && <p className="cms-empty">Belum ada proyek. Klik "Tambah proyek" untuk mulai.</p>}
+              {data.showcase.map((item, index) => <article className="cms-project" key={item.id}>
+                <div className="cms-card-head">
+                  <div><span className="cms-kicker">Proyek {String(index + 1).padStart(2, '0')}</span><h3>{item[`${language}Text`].title || item.enText.title || 'Tanpa judul'}</h3></div>
+                  <Button type="button" onClick={() => { if (window.confirm('Hapus proyek ini dari daftar?')) update((next) => { next.showcase = next.showcase.filter((entry) => entry.id !== item.id); }); }} disabled={busy}>Hapus proyek</Button>
+                </div>
+                <div className="cms-project-media">
+                  {item.image ? <img src={item.image} alt="" className="cms-preview" /> : <div className="cms-preview cms-preview-empty">Belum ada gambar</div>}
+                  <div>
+                    <label className="cms-field"><span>Gambar proyek · PNG, JPEG, WebP maks 5 MB</span><Input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => upload(event, item.id)} /></label>
+                    {item.image && <Button type="button" onClick={() => update((next) => { next.showcase[index].image = ''; })} disabled={busy}>Hapus gambar</Button>}
+                  </div>
+                </div>
+                <label className="cms-field"><span>Tahun / label singkat</span><Input value={item.year} maxLength={20} placeholder="2025" onChange={(e) => update((next) => { next.showcase[index].year = e.target.value; })} /></label>
+                <StackInput value={item.stack} onChange={(stack) => update((next) => { next.showcase[index].stack = stack; })} />
+                <div className="cms-locale-grid">
+                  {['id', 'en'].map((locale) => <fieldset key={locale}>
+                    <legend>{locale === 'id' ? 'Indonesia' : 'English'}</legend>
+                    <Field label="Judul" value={item[`${locale}Text`].title} maxLength={200} onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].title = value; })} />
+                    <Field label="Caption / deskripsi" value={item[`${locale}Text`].caption} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].caption = value; })} />
+                  </fieldset>)}
+                </div>
+              </article>)}
+            </section>}
+          </fieldset>
+        </form>}
+      </div>
+    </div>
   </main>;
 }

@@ -46,7 +46,8 @@ export function validContent(c) {
   }
   const ids = new Set();
   return c.showcase.every((s) => {
-    if (!exact(s, ['id', 'image', 'year', 'idText', 'enText']) || !text(s.id, 100) || !s.id || ids.has(s.id) || !text(s.year, 20) || typeof s.image !== 'string' || !(s.image === '' || assetUrl.test(s.image))) return false;
+    if (!exact(s, ['id', 'image', 'year', 'idText', 'enText', 'stack']) || !text(s.id, 100) || !s.id || ids.has(s.id) || !text(s.year, 20) || typeof s.image !== 'string' || !(s.image === '' || assetUrl.test(s.image))) return false;
+    if (!Array.isArray(s.stack) || s.stack.length > 20 || !s.stack.every((item) => typeof item === 'string' && item.trim() && text(item, 40))) return false;
     ids.add(s.id);
     return [s.idText, s.enText].every((t) => exact(t, ['title', 'caption']) && text(t.title, 200) && text(t.caption));
   });

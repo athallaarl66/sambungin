@@ -61,7 +61,7 @@ function SiteNav() {
     ['#kontak', t.contact],
   ];
   const mainLabel = language === 'id' ? 'Navigasi utama' : 'Main navigation';
-  return <header className="site-nav">
+  return <header className="site-nav" id="awal">
     <div className="site-nav-desktop">
       <a className="nav-brand" href="#awal" aria-label={language === 'id' ? 'Sambung, ke awal' : 'Sambung, back to top'}>
         <img src={symbol} alt="" width="36" height="36" />
@@ -240,6 +240,10 @@ function Showcase({ projects }) {
           <p className="showcase-detail-meta"><span>{current?.year}</span><span>{String(index + 1).padStart(2, '0')} / {String(visual.length).padStart(2, '0')}</span></p>
           <h3>{current?.[`${language}Text`]?.title}</h3>
           <p className="showcase-caption">{current?.[`${language}Text`]?.caption}</p>
+          {current?.stack?.length > 0 && <div className="showcase-stack">
+            <span className="label">{t.stackLabel}</span>
+            <ul>{current.stack.map((tech) => <li key={tech}>{tech}</li>)}</ul>
+          </div>}
         </div>
       </>}
   </section>;
@@ -270,7 +274,7 @@ function App() {
   return <LanguageContext.Provider value={{ language, setLanguage, t }}><ContentContext.Provider value={data[language] ?? defaults[language]}>
     {failed && <div className="content-warning" role="status">{t.unavailable} <button type="button" onClick={() => retry(attempt + 1)}>{t.retry}</button></div>}
     <a href="#isi" className="skip-link">{t.skip}</a>
-    <div id="awal"><SiteNav /></div>
+    <SiteNav />
     <main id="isi" tabIndex={-1}><Hero /><Showcase projects={showcase} /><Services /><StockDemo /></main>
     <footer className="footer shell" id="kontak" tabIndex={-1} aria-labelledby="contact-title">
       <div className="footer-main">

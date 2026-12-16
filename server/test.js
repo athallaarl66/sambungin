@@ -125,13 +125,17 @@ try {
     // showcase item with uploaded image and bilingual description
     const latest = await request('/api/content');
     const withShowcase = structuredClone(latest.body);
-    withShowcase.showcase.push({ id: 'proyek-demo', image: url, year: '2026', idText: { title: 'Proyek demo', caption: 'Deskripsi demo' }, enText: { title: 'Demo project', caption: 'Demo description' } });
+    withShowcase.showcase.push({ id: 'proyek-demo', image: url, year: '2026', idText: { title: 'Proyek demo', caption: 'Deskripsi demo' }, enText: { title: 'Demo project', caption: 'Demo description' }, stack: ['Laravel', 'MySQL'] });
     const showcasePut = await request('/api/content', 'PUT', withShowcase, { 'if-match': latest.headers.get('etag') });
     if (showcasePut.status !== 200) { assert.equal(showcasePut.status, 200, serverLog); }
     const publicAfter = await request('/api/content');
     assert.equal(publicAfter.body.showcase.length, 1);
     assert.equal(publicAfter.body.showcase[0].image, url);
     assert.equal(publicAfter.body.showcase[0].enText.caption, 'Demo description');
+    assert.deepEqual(publicAfter.body.showcase[0].stack, ['Laravel', 'MySQL']);
+    const badStack = structuredClone(publicAfter.body);
+    badStack.showcase[0].stack = ['x'.repeat(41)];
+    assert.equal((await request('/api/content', 'PUT', badStack, { 'if-match': publicAfter.headers.get('etag') })).status, 422);
 
     // super_admin account management
     const users = await request('/api/users');
