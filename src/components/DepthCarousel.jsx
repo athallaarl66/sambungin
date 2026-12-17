@@ -58,6 +58,7 @@ const DepthCarousel = ({
   const wheelTimerRef = useRef(null);
   const autoTimerRef = useRef(null);
   const reducedRef = useRef(false);
+  const suppressClickRef = useRef(false);
 
   const [active, setActive] = useState(0);
 
@@ -195,10 +196,14 @@ const DepthCarousel = ({
     const onWheel = e => {
       const cfg = cfgRef.current;
       if (cfg.count < 2) return;
+      // A vertical wheel gesture belongs to the page. Only a horizontal gesture
+      // (trackpad swipe, Shift+wheel) steers the carousel; calling preventDefault
+      // on vertical wheel froze page scrolling whenever the pointer was over the
+      // showcase.
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
       tweenRef.current?.kill();
-      const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      const delta = e.deltaMode === 1 ? raw * 24 : raw;
+      const delta = e.deltaMode === 1 ? e.deltaX * 24 : e.deltaX;
       const step = clamp(delta / (cfg.cardWidth * 0.9), -0.6, 0.6);
       posRef.current += step;
       layout(posRef.current);
@@ -218,6 +223,7 @@ const DepthCarousel = ({
     tweenRef.current?.kill();
     dragRef.current = {
       x: e.clientX,
+      y: e.clientY,
       startPos: posRef.current,
       lastX: e.clientX,
       lastT: performance.now(),
@@ -234,11 +240,18 @@ const DepthCarousel = ({
       const cfg = cfgRef.current;
       const stepPx = Math.max(cfg.cardWidth * 0.55 * scaleRef.current, 40);
       const dx = e.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) > 4) {
+      const dy = e.clientY - drag.y;
+      if (!drag.moved) {
+        // Vertical movement is a page scroll, not a carousel drag. Wait until the
+        // gesture is clearly horizontal before taking it over.
+        if (Math.abs(dy) > Math.abs(dx)) {
+          dragRef.current = null;
+          return;
+        }
+        if (Math.abs(dx) <= 6) return;
         drag.moved = true;
         rootRef.current?.setPointerCapture(drag.id);
       }
-      if (!drag.moved) return;
       const now = performance.now();
       const dt = Math.max(now - drag.lastT, 1);
       drag.v = (e.clientX - drag.lastX) / dt;
@@ -255,6 +268,9 @@ const DepthCarousel = ({
     if (!drag) return;
     dragRef.current = null;
     if (!drag.moved) return;
+    // The click that follows a drag must not snap the carousel to the card under
+    // the pointer.
+    suppressClickRef.current = true;
     const cfg = cfgRef.current;
     const stepPx = Math.max(cfg.cardWidth * 0.55 * scaleRef.current, 40);
     const projected = posRef.current - (drag.v * 180) / stepPx;
@@ -263,6 +279,9 @@ const DepthCarousel = ({
 
   const onKeyDown = useCallback(
     e => {
+      // Arrow keys on a focused control (dots, arrows) keep their native meaning
+      // and tab order; only the carousel itself handles them for navigation.
+      if (e.target !== e.currentTarget) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         navigateBy(-1);
@@ -276,14 +295,26 @@ const DepthCarousel = ({
 
   const onCardClick = useCallback(
     index => {
-      if (dragRef.current?.moved) return;
+      if (suppressClickRef.current) {
+        suppressClickRef.current = false;
+        return;
+      }
       setFocus(index, true);
     },
     [setFocus]
   );
 
   useEffect(() => {
-    reducedRef.current = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => {
+      reducedRef.current = media.matches;
+    };
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
     if (!autoplay || reducedRef.current || count < 2) return;
     const root = rootRef.current;
     let hovered = false;
@@ -417,13 +448,12 @@ const DepthCarousel = ({
       )}
 
       {showIndicators && count > 1 && (
-        <div className="depth-carousel__dots" role="tablist" aria-label={labels.dots || 'Slides'}>
+        <div className="depth-carousel__dots" role="group" aria-label={labels.dots || 'Slides'}>
           {data.map((_, i) => (
             <button
               key={i}
               type="button"
-              role="tab"
-              aria-selected={active === i}
+              aria-current={active === i ? 'true' : undefined}
               aria-label={typeof labels.dot === 'function' ? labels.dot(i + 1) : `Go to slide ${i + 1}`}
               className={`depth-carousel__dot${active === i ? ' is-active' : ''}`}
               onClick={() => setFocus(i, true)}
