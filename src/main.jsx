@@ -10,8 +10,9 @@ import { defaults, labels } from "./content.js";
 import "./editorial.css";
 import "./experience.css";
 
-const CONTACT_EMAIL = "restasujono@gmail.com";
-const contactHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Proyek baru bersama Sambung")}`;
+const DEFAULT_CONTACT_EMAIL = defaults.contactEmail;
+const contactHrefFor = (email) =>
+  `mailto:${email}?subject=${encodeURIComponent("Proyek baru bersama Sambung")}`;
 
 const LanguageContext = React.createContext(null);
 const ContentContext = React.createContext(null);
@@ -57,6 +58,8 @@ function SiteNav() {
   const isProject = window.location.pathname.startsWith("/showcase/");
   const route = isProject ? "/#" : "#";
   const homeHref = "/";
+  const contactEmail = content.contactEmail || DEFAULT_CONTACT_EMAIL;
+  const contactHref = contactHrefFor(contactEmail);
   const items = React.useMemo(
     () => [
       {
@@ -78,7 +81,7 @@ function SiteNav() {
       {
         label: t.contact,
         description: t.navContactDesc,
-        links: [{ label: CONTACT_EMAIL, href: contactHref }],
+        links: [{ label: contactEmail, href: contactHref }],
       },
       {
         label: t.navLangLabel,
@@ -95,7 +98,7 @@ function SiteNav() {
         ],
       },
     ],
-    [content, language, t, route],
+    [content, language, t, route, contactEmail, contactHref],
   );
   const links = [
     [`${route}showcase`, t.work],
@@ -178,6 +181,8 @@ function SiteNav() {
 function Hero() {
   const { t } = useLanguage();
   const content = useContent();
+  const contactEmail = content.contactEmail || DEFAULT_CONTACT_EMAIL;
+  const contactHref = contactHrefFor(contactEmail);
   const [reducedMotion, setReducedMotion] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -254,7 +259,7 @@ function Hero() {
           </a>
         </div>
         <p className="hero-note">
-          {t.ctaNote} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          {t.ctaNote} <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
         </p>
       </div>
     </section>
@@ -795,9 +800,13 @@ function App() {
     return () => controller.abort();
   }, [attempt]);
   const showcase = data.showcase ?? defaults.showcase ?? [];
+  const contactEmail = data.contactEmail || defaults.contactEmail;
+  const contactHref = contactHrefFor(contactEmail);
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>
-      <ContentContext.Provider value={data[language] ?? defaults[language]}>
+      <ContentContext.Provider
+        value={{ ...(data[language] ?? defaults[language]), contactEmail }}
+      >
         {failed && (
           <div className="content-warning" role="status">
             {t.unavailable}{" "}
@@ -837,7 +846,7 @@ function App() {
             </a>
             <p className="footer-mail">
               {t.ctaNote}{" "}
-              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+              <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
             </p>
           </div>
           <div className="footer-rail">

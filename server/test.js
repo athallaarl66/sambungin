@@ -103,14 +103,19 @@ try {
     const invalid = structuredClone(initial.body);
     invalid.showcase.push({ id: 'x', image: '/uploads/../../secret', year: '2026', idText: { title: '', caption: '' }, enText: { title: '', caption: '' } });
     assert.equal((await request('/api/content', 'PUT', invalid, { 'if-match': version })).status, 422);
+    const badEmail = structuredClone(initial.body);
+    badEmail.contactEmail = 'bukan-email';
+    assert.equal((await request('/api/content', 'PUT', badEmail, { 'if-match': version })).status, 422);
 
     const next = structuredClone(initial.body);
     next.id.heroTitle = 'Saved';
+    next.contactEmail = 'kontak@sambung.test';
     const saved = await request('/api/content', 'PUT', next, { 'if-match': version });
     assert.equal(saved.status, 200);
     const savedVersion = saved.headers.get('etag');
     assert.notEqual(savedVersion, version);
     assert.equal((await request('/api/content')).body.id.heroTitle, 'Saved');
+    assert.equal((await request('/api/content')).body.contactEmail, 'kontak@sambung.test');
     assert.equal((await request('/api/content', 'PUT', next, { 'if-match': version })).status, 412);
     assert.equal((await request('/api/content', 'PUT', next)).status, 428);
 

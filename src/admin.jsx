@@ -3,7 +3,7 @@ import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
 import './admin.css';
-import { labels as defaultLabels } from './content.js';
+import { defaults, labels as defaultLabels } from './content.js';
 
 const limits = { heroTitle: 200, heroLead: 2000, servicesTitle: 200, servicesIntro: 2000 };
 
@@ -17,6 +17,7 @@ const panels = {
 
 function normalizeContent(data) {
   const next = structuredClone(data);
+  next.contactEmail = typeof next.contactEmail === 'string' && next.contactEmail.trim() ? next.contactEmail : defaults.contactEmail;
   for (const locale of ['id', 'en']) {
     const target = next[locale];
     const fallback = defaultLabels[locale];
@@ -256,6 +257,10 @@ export default function Admin() {
   }
   async function save(event) {
     event.preventDefault(); setError(''); setNotice('');
+    const contactEmail = data.contactEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail) || contactEmail.length > 254) {
+      setPanel('hero'); setError('Email kontak tidak valid. Gunakan format nama@domain.com.'); return;
+    }
     for (const locale of ['id', 'en']) {
       const content = data[locale];
       if (Object.keys(limits).some((key) => !content[key].trim()) || content.services.some((item) => !item.title.trim() || !item.description.trim())) {
@@ -273,7 +278,7 @@ export default function Admin() {
     }
     setBusy(true);
     try {
-      const saved = await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken, 'If-Match': version }, body: JSON.stringify(data), returnVersion: true });
+      const saved = await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken, 'If-Match': version }, body: JSON.stringify({ ...data, contactEmail }), returnVersion: true });
       setData(normalizeContent(saved.body)); setVersion(saved.version); setDirty(false); setNotice('Konten disimpan. Muat ulang website untuk melihat perubahan.');
     } catch (e) {
       if (e.status === 412) setError('Konten sudah diubah di tempat lain. Salin perubahan ini sebelum memuat ulang halaman.');
@@ -422,6 +427,8 @@ export default function Admin() {
             {activePanel === 'hero' && <section className="cms-panel" aria-label="Hero">
               <Field label="Judul utama" value={data[language].heroTitle} maxLength={limits.heroTitle} onChange={(value) => update((next) => { next[language].heroTitle = value; })} />
               <Field label="Deskripsi utama" value={data[language].heroLead} maxLength={limits.heroLead} multiline onChange={(value) => update((next) => { next[language].heroLead = value; })} />
+              <Field label="Email kontak" value={data.contactEmail} maxLength={254} onChange={(value) => update((next) => { next.contactEmail = value; })} />
+              <p className="cms-hint">Tampil di CTA hero, menu kontak, dan footer. Bahasa Indonesia dan English memakai email yang sama.</p>
               <p className="cms-hint">Bahasa aktif: {language === 'id' ? 'Indonesia' : 'English'}. Ganti tab bahasa di kanan atas untuk mengisi versi lainnya.</p>
             </section>}
 

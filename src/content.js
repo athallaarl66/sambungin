@@ -1,4 +1,5 @@
 export const defaults = {
+  contactEmail: 'restasujono@gmail.com',
   id: {
     heroTitle: 'Software yang menyambungkan.',
     heroLead: 'Aplikasi web dan integrasi sistem buat tim yang masih sering pindah data manual antar aplikasi.',
