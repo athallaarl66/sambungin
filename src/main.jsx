@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { motion, useScroll, useTransform } from "motion/react";
 import BlurText from "./components/BlurText.jsx";
 import MicroSlats from "./components/MicroSlats.jsx";
 import DepthCarousel from "./components/DepthCarousel.jsx";
 import CardNav from "./components/CardNav.jsx";
 import symbol from "../web-assets/sambung-symbol-dark.png";
 import { defaults, labels } from "./content.js";
+import { defaultHomeLayout, validHomeLayout, validHomeSections, visualCss } from "./home-sections.js";
+import HomeTextSection from "./HomeTextSection.jsx";
 import "./editorial.css";
 import "./experience.css";
 
@@ -60,24 +61,25 @@ function SiteNav() {
   const homeHref = "/";
   const contactEmail = content.contactEmail || DEFAULT_CONTACT_EMAIL;
   const contactHref = contactHrefFor(contactEmail);
+  const visible = (id) => content.homeLayout?.find((item) => item.id === id)?.visible !== false;
   const items = React.useMemo(
     () => [
-      {
+      ...(visible('showcase') || visible('guide') ? [{
         label: t.work,
         description: t.navWorkDesc,
         links: [
-          { label: t.navShowcase, href: `${route}showcase` },
-          { label: t.navDemo, href: `${route}demo` },
+          ...(visible('showcase') ? [{ label: t.navShowcase, href: `${route}showcase` }] : []),
+          ...(visible('guide') ? [{ label: t.navDemo, href: `${route}demo` }] : []),
         ],
-      },
-      {
+      }] : []),
+      ...(visible('services') ? [{
         label: t.services,
         description: t.navServicesDesc,
         links: content.services.map((service) => ({
           label: service.title,
           href: `${route}layanan`,
         })),
-      },
+      }] : []),
       {
         label: t.contact,
         description: t.navContactDesc,
@@ -101,8 +103,8 @@ function SiteNav() {
     [content, language, t, route, contactEmail, contactHref],
   );
   const links = [
-    [`${route}showcase`, t.work],
-    [`${route}layanan`, t.services],
+    ...(visible('showcase') ? [[`${route}showcase`, t.work]] : []),
+    ...(visible('services') ? [[`${route}layanan`, t.services]] : []),
     [`${route}kontak`, t.contact],
   ];
   const mainLabel = language === "id" ? "Navigasi utama" : "Main navigation";
@@ -254,9 +256,9 @@ function Hero() {
           <a className="button-primary" href={contactHref}>
             {t.cta} <Arrow />
           </a>
-          <a className="line-link hero-action" href="#showcase">
+          {content.homeLayout?.find((item) => item.id === 'showcase')?.visible !== false && <a className="line-link hero-action" href="#showcase">
             {t.explore} <Arrow down />
-          </a>
+          </a>}
         </div>
         <p className="hero-note">
           {t.ctaNote} <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
@@ -266,91 +268,34 @@ function Hero() {
   );
 }
 
-function StockDemo() {
-  const [sold, setSold] = useState(false);
+function NeedsGuide() {
   const { t } = useLanguage();
-  const stage = useRef(null);
-  const reduced = useRef(
-    typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  ).current;
-  const { scrollYProgress } = useScroll({
-    target: stage,
-    offset: ["start end", "end start"],
-  });
-  const parallax = useTransform(scrollYProgress, [0, 1], [46, -46]);
-  const flow = useTransform(scrollYProgress, [0.15, 0.7], ["0%", "100%"], {
-    clamp: true,
-  });
+  const [selected, setSelected] = useState(0);
+  const choice = t.needsOptions[selected];
   return (
-    <section
-      className="section demo shell"
-      id="demo"
-      tabIndex={-1}
-      aria-labelledby="demo-title"
-      ref={stage}
-    >
+    <section className="section demo shell" id="demo" tabIndex={-1} aria-labelledby="demo-title">
       <div className="demo-intro">
-        <h2 id="demo-title">{t.demo}</h2>
-        <p>{t.demoText}</p>
-        <button
-          className="demo-button"
-          type="button"
-          onClick={() => setSold(!sold)}
-        >
-          {sold ? t.reset : t.simulate} <Arrow />
-        </button>
+        <h2 id="demo-title">{t.needsTitle}</h2>
+        <p>{t.needsIntro}</p>
       </div>
-      <motion.div
-        className="stock-parallax"
-        style={reduced ? undefined : { y: parallax }}
-      >
-        <figure className="stock" data-sold={sold}>
-          <figcaption>
-            <span className="label">{t.stock}</span>
-            <span>{t.connected}</span>
-          </figcaption>
-          <ol className="pipeline" aria-label={t.stock}>
-            <li>
-              <span className="label">{t.cashier}</span>
-              <strong className="stat">{sold ? 11 : 12}</strong>
-              <span className="unit">{t.unit}</span>
-            </li>
-            <li className="relay">
-              <span className="label">{t.api}</span>
-              <span className="wire" aria-hidden="true">
-                <motion.span
-                  className="wire-flow"
-                  style={{ width: sold ? "100%" : reduced ? "100%" : flow }}
-                />
-              </span>
-              <span className="relay-status">{sold ? t.sent : t.ready}</span>
-            </li>
-            <li>
-              <span className="label">{t.web}</span>
-              <strong className="stat">{sold ? 11 : 12}</strong>
-              <span className="unit">{t.unit}</span>
-            </li>
-          </ol>
-          <dl className="comparison">
-            <div>
-              <dt>{t.connected}</dt>
-              <dd>
-                {sold ? 11 : 12} {t.unit}
-              </dd>
-            </div>
-            <div>
-              <dt>{t.disconnected}</dt>
-              <dd>
-                12 {t.unit} <small>{sold ? t.stale : t.manual}</small>
-              </dd>
-            </div>
-          </dl>
-          <p className="sr-only" role="status">
-            {sold ? t.liveSold : t.liveReady}
-          </p>
-        </figure>
-      </motion.div>
+      <div className="needs-guide">
+        <fieldset>
+          <legend>{t.needsQuestion}</legend>
+          {t.needsOptions.map((option, index) => (
+            <label className="needs-option" key={index}>
+              <input type="radio" name="need" checked={selected === index} onChange={() => setSelected(index)} />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="needs-result" aria-live="polite" aria-atomic="true">
+          <p className="needs-result-label">{t.needsSuggestion}</p>
+          <h3>{choice.service}</h3>
+          <p>{choice.description}</p>
+          <p className="needs-note">{t.needsNote}</p>
+        </div>
+        <a className="line-link" href="#kontak">{t.needsContact} <Arrow /></a>
+      </div>
     </section>
   );
 }
@@ -669,6 +614,8 @@ function App() {
       return "id";
     }
   });
+  const preview = new URLSearchParams(window.location.search).get('cms-preview') === '1' && window.parent !== window;
+  const structuredData = React.useRef(document.querySelector('script[type="application/ld+json"]')?.textContent);
   const [data, setData] = useState(defaults);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -727,7 +674,7 @@ function App() {
     const ld = document.querySelector('script[type="application/ld+json"]');
     if (ld) {
       try {
-        const graph = JSON.parse(ld.textContent);
+        const graph = JSON.parse(structuredData.current);
         const nodes = Array.isArray(graph["@graph"]) ? graph["@graph"] : [];
         const page = nodes.find((node) => node["@type"] === "WebPage");
         if (page) {
@@ -735,7 +682,9 @@ function App() {
           page.description = effectiveDescription;
         }
         const faqNode = nodes.find((node) => node["@type"] === "FAQPage");
-        if (projectId) {
+        const faqSections = validHomeSections(data.homeSections || []) ? (data.homeSections || []) : [];
+        const faqLayout = validHomeLayout(data.homeLayout, faqSections) ? data.homeLayout : defaultHomeLayout(faqSections);
+        if (projectId || faqLayout.find((item) => item.id === 'faq')?.visible === false) {
           graph["@graph"] = nodes.filter((node) => node["@type"] !== "FAQPage");
         } else if (faqNode) {
           faqNode.inLanguage = language;
@@ -756,6 +705,18 @@ function App() {
     }
   }, [language, data, loaded, projectId]);
   useEffect(() => {
+    if (!preview) return;
+    const receive = (event) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'sambung-preview') return;
+      setData(event.data.data);
+      changeLanguage(event.data.language === 'en' ? 'en' : 'id');
+      setLoaded(true);
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [preview]);
+  useEffect(() => {
+    if (preview) return;
     const controller = new AbortController();
     setLoaded(false);
     fetch("/api/content", { signal: controller.signal })
@@ -799,14 +760,17 @@ function App() {
       });
     return () => controller.abort();
   }, [attempt]);
+  const sections = validHomeSections(data.homeSections || []) ? (data.homeSections || []) : [];
+  const layout = validHomeLayout(data.homeLayout, sections) ? data.homeLayout : defaultHomeLayout(sections);
   const showcase = data.showcase ?? defaults.showcase ?? [];
   const contactEmail = data.contactEmail || defaults.contactEmail;
   const contactHref = contactHrefFor(contactEmail);
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>
       <ContentContext.Provider
-        value={{ ...(data[language] ?? defaults[language]), contactEmail }}
+        value={{ ...(data[language] ?? defaults[language]), contactEmail, homeLayout: layout }}
       >
+        {!projectId && <style>{visualCss(data.homeVisual || {})}</style>}
         {failed && (
           <div className="content-warning" role="status">
             {t.unavailable}{" "}
@@ -823,13 +787,11 @@ function App() {
           {projectId ? (
             <ProjectPage id={projectId} loaded={loaded} projects={showcase} />
           ) : (
-            <>
-              <Hero />
-              <Showcase projects={showcase} />
-              <Services />
-              <StockDemo />
-              <Faq />
-            </>
+            layout.filter((item) => item.visible).map((item) => {
+              const section = sections.find((entry) => `text:${entry.id}` === item.id);
+              const builtIn = { hero: <Hero />, showcase: <Showcase projects={showcase} />, services: <Services />, guide: <NeedsGuide />, faq: <Faq /> };
+              return <React.Fragment key={item.id}>{section ? <HomeTextSection section={section} language={language} /> : builtIn[item.id]}</React.Fragment>;
+            })
           )}
         </main>
         <footer

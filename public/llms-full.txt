@@ -27,9 +27,9 @@ Email restasujono@gmail.com and describe the current workflow or the systems in 
 
 The Showcase section lists published projects with a year, title, description, and technology stack chips. Project entries are managed through the site's CMS and appear only when published. The current list is loaded at runtime from /api/content.
 
-## Stock demo (concept illustration)
+## Needs guide
 
-The demo shows one item sold at a cashier register updating online stock from 12 to 11 through an API. Without integration the web stock stays at 12 until manually updated. This is an illustrative concept demo, not a client project, a real integration, or evidence of commercial results.
+Visitors can select a shared workspace, disconnected applications, or repetitive steps to explore a corresponding service approach. This is an initial guide, not a client project or a live integration; scope and feasibility require discussion.
 
 ## FAQ
 
@@ -45,8 +45,8 @@ A: Yes. Integrations use a REST API with clear data contracts so existing and ne
 Q: How do I start a project?
 A: Email restasujono@gmail.com with a short description of your workflow or current systems. Reply within 1×24 hours.
 
-Q: Is the stock demo a client project?
-A: No. It is a concept illustration of how an integration works.
+Q: Is the needs guide a client project?
+A: No. It helps identify an initial approach, not a client project or a live integration.
 
 Q: What languages does the site support?
 A: Indonesian as the primary language and English via the language switch in the header.
