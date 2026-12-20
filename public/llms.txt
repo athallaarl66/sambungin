@@ -19,12 +19,12 @@ Languages: Indonesian (default), English via the language switch.
 - Hero: what Sambung does and a contact call to action.
 - Showcase: published projects with year, short description, and stack when provided.
 - Services: the three service lines above.
-- Stock demo: an interactive illustration of a sale at a register updating online stock through an API.
+- Needs guide: choose a challenge to explore a possible service approach.
 - FAQ: common questions about services, integrations, starting a project, and the demo.
 - Contact: email restasujono@gmail.com; reply within 1×24 hours.
 
 ## Notes
 
-- The stock simulation on the site (register to web) is an illustrative concept demo, not a client project or a real integration.
+- The needs guide provides initial suggestions, not a client project or a live integration.
 - No client names, testimonials, pricing, or metrics are claimed beyond what is published on the page.
 - For full context for AI answer engines, read llms-full.txt: https://sambungin.athalla-works.workers.dev/llms-full.txt

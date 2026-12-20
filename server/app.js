@@ -1,5 +1,6 @@
 // Shared CMS API: Web-standard Request/Response, runs on Cloudflare Pages Functions and Node.
 import { defaults } from '../src/content.js';
+import { validHomeSections, validHomeLayout, validHomeVisual } from '../src/home-sections.js';
 import { db, rows } from './db.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -57,8 +58,11 @@ function validLocale(locale) {
   return true;
 }
 export function validContent(c) {
-  if (!c || typeof c !== 'object' || Array.isArray(c) || !['id', 'en', 'showcase'].every((key) => Object.hasOwn(c, key)) || !Object.keys(c).every((key) => ['id', 'en', 'showcase', 'contactEmail'].includes(key)) || !Array.isArray(c.showcase) || c.showcase.length > 100) return false;
+  if (!c || typeof c !== 'object' || Array.isArray(c) || !['id', 'en', 'showcase'].every((key) => Object.hasOwn(c, key)) || !Object.keys(c).every((key) => ['id', 'en', 'showcase', 'contactEmail', 'homeSections', 'homeLayout', 'homeVisual'].includes(key)) || !Array.isArray(c.showcase) || c.showcase.length > 100) return false;
   if (Object.hasOwn(c, 'contactEmail') && !(typeof c.contactEmail === 'string' && c.contactEmail.length <= 254 && CONTACT_EMAIL.test(c.contactEmail))) return false;
+  if (Object.hasOwn(c, 'homeSections') && !validHomeSections(c.homeSections)) return false;
+  if (Object.hasOwn(c, 'homeLayout') && !validHomeLayout(c.homeLayout, c.homeSections || [])) return false;
+  if (Object.hasOwn(c, 'homeVisual') && !validHomeVisual(c.homeVisual)) return false;
   if (!validLocale(c.id) || !validLocale(c.en)) return false;
   const ids = new Set();
   return c.showcase.every((s) => {
