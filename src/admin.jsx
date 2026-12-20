@@ -4,6 +4,7 @@ import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
 import './admin.css';
 import HomeSectionsEditor from './HomeSectionsEditor.jsx';
+import { validHomeSections } from './home-sections.js';
 import { defaults, labels as defaultLabels } from './content.js';
 
 const limits = { heroTitle: 200, heroLead: 2000, servicesTitle: 200, servicesIntro: 2000 };
@@ -278,6 +279,9 @@ export default function Admin() {
     if (data.showcase.some((item) => item.stack.some((tag) => !tag.trim() || tag.length > 40))) {
       setError('Stack tidak valid: maksimal 20 item, 40 karakter per item.'); return;
     }
+    if (!validHomeSections(data.homeSections || [])) {
+      setPanel('blocks'); setError('Periksa elemen: URL gambar harus berasal dari unggahan, URL tombol harus http(s) atau #bagian, dan teks maksimal 2.000 karakter.'); return;
+    }
     setBusy(true);
     try {
       const saved = await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken, 'If-Match': version }, body: JSON.stringify({ ...data, contactEmail }), returnVersion: true });
@@ -294,6 +298,11 @@ export default function Admin() {
       const form = new FormData(); form.append('image', file);
       const result = await request('/api/upload', { method: 'POST', headers: { 'X-CSRF-Token': session.csrfToken }, body: form });
       update((next) => {
+        if (target === 'home-element') {
+          const element = (next.homeSections || []).flatMap((section) => section.elements || []).find((entry) => entry.id === id);
+          if (element) element.url = result.url;
+          return;
+        }
         const item = next.showcase.find((entry) => entry.id === id);
         if (!item) return;
         if (target === 'gallery') item.gallery = [...(Array.isArray(item.gallery) ? item.gallery : []), result.url];
@@ -427,7 +436,7 @@ export default function Admin() {
           </form>
         </section> : <form id="cms-form" onSubmit={save} className="cms-editor">
           <fieldset disabled={busy} className="cms-editor-fields">
-            {activePanel === 'blocks' && <HomeSectionsEditor data={data} language={language} update={update} />}
+            {activePanel === 'blocks' && <HomeSectionsEditor data={data} language={language} update={update} chooseImage={chooseImage} />}
             {activePanel === 'hero' && <section className="cms-panel" aria-label="Hero">
               <Field label="Judul utama" value={data[language].heroTitle} maxLength={limits.heroTitle} onChange={(value) => update((next) => { next[language].heroTitle = value; })} />
               <Field label="Deskripsi utama" value={data[language].heroLead} maxLength={limits.heroLead} multiline onChange={(value) => update((next) => { next[language].heroLead = value; })} />
