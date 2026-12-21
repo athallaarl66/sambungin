@@ -1,6 +1,7 @@
 // Shared CMS API: Web-standard Request/Response, runs on Cloudflare Pages Functions and Node.
+import { maxLinks, validLink, validDestination } from '../src/project-links.js';
 import { defaults } from '../src/content.js';
-import { validHomeSections, validHomeLayout, validHomeVisual } from '../src/home-sections.js';
+import { extraCopy, validHomeSections, validHomeLayout, validHomeVisual } from '../src/home-sections.js';
 import { db, rows } from './db.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -41,13 +42,14 @@ const ROLES = ['super_admin', 'editor'];
 const exact = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
 const text = (s, max = 2000) => typeof s === 'string' && s.length <= max;
 const assetUrl = /^\/uploads\/[a-f0-9]{64}\.(png|jpg|webp)$/;
-const showcaseKeys = new Set(['id', 'image', 'year', 'idText', 'enText', 'stack', 'url', 'gallery']);
+const showcaseKeys = new Set(['id', 'image', 'year', 'idText', 'enText', 'stack', 'url', 'gallery', 'links']);
 const projectTextKeys = new Set(['title', 'caption', 'description']);
 const localeBaseKeys = ['heroTitle', 'heroLead', 'servicesTitle', 'servicesIntro', 'services'];
-const localeOptionalKeys = new Set(['metaTitle', 'metaDescription', 'faqTitle', 'faq']);
+const localeOptionalKeys = new Set(['metaTitle', 'metaDescription', 'faqTitle', 'faq', ...extraCopy]);
 function validLocale(locale) {
   if (!locale || typeof locale !== 'object' || Array.isArray(locale) || !Object.keys(locale).every((key) => localeBaseKeys.includes(key) || localeOptionalKeys.has(key)) || !localeBaseKeys.every((key) => Object.hasOwn(locale, key))) return false;
   if (!['heroTitle', 'heroLead', 'servicesTitle', 'servicesIntro'].every((k) => text(locale[k])) || !Array.isArray(locale.services) || locale.services.length > 30 || !locale.services.every((s) => exact(s, ['title', 'description']) && text(s.title, 200) && text(s.description))) return false;
+  if (extraCopy.some((key) => Object.hasOwn(locale, key) && (!text(locale[key]) || !locale[key].trim()))) return false;
   if (Object.hasOwn(locale, 'metaTitle') && !text(locale.metaTitle, 120)) return false;
   if (Object.hasOwn(locale, 'metaDescription') && !text(locale.metaDescription, 320)) return false;
   if (Object.hasOwn(locale, 'faqTitle') && !text(locale.faqTitle, 120)) return false;
@@ -68,7 +70,11 @@ export function validContent(c) {
   return c.showcase.every((s) => {
     if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).every((key) => showcaseKeys.has(key)) || !['id', 'image', 'year', 'idText', 'enText', 'stack'].every((key) => Object.hasOwn(s, key))) return false;
     if (!text(s.id, 100) || !s.id || ids.has(s.id) || !text(s.year, 20) || typeof s.image !== 'string' || !(s.image === '' || assetUrl.test(s.image))) return false;
-    if (Object.hasOwn(s, 'url') && !(typeof s.url === 'string' && s.url.length <= 500 && (s.url === '' || /^https?:\/\/[^\s]+$/i.test(s.url)))) return false;
+    if (Object.hasOwn(s, 'url') && s.url !== '' && !validDestination(s.url)) return false;
+    if (Object.hasOwn(s, 'links')) {
+      if (s.url || !Array.isArray(s.links) || s.links.length > maxLinks || !s.links.every(validLink)) return false;
+      if (new Set(s.links.map((link) => link.id)).size !== s.links.length) return false;
+    }
     if (Object.hasOwn(s, 'gallery') && !(Array.isArray(s.gallery) && s.gallery.length <= 12 && s.gallery.every((img) => typeof img === 'string' && assetUrl.test(img)))) return false;
     if (!Array.isArray(s.stack) || s.stack.length > 20 || !s.stack.every((item) => typeof item === 'string' && item.trim() && text(item, 40))) return false;
     ids.add(s.id);

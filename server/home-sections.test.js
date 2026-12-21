@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { visualCss, visualSelector } from '../src/home-sections.js';
 import { defaults } from '../src/content.js';
 import { validContent } from './app.js';
 
@@ -23,6 +24,8 @@ for (const invalid of [content.homeLayout.slice(1), [...content.homeLayout, cont
 }
 content.homeVisual = { 'hero-title': { desktop: { x: 10, y: -20, width: 80 }, mobile: { x: 0, y: 30, width: 90 } } };
 assert.equal(validContent(content), true, 'visual layout');
+const navCss = visualCss({ navigation: { desktop: { x: -10, y: 12, width: 80 } } });
+assert.ok(navCss.includes('position: sticky; top: 0; translate: -10vw 12px;'), 'offset navigation without moving its sticky anchor');
 for (const value of [null, { evil: { desktop: { x: 0, y: 0, width: 100 } } }, { 'hero-title': { desktop: { x: '0', y: 0, width: 100 } } }, { 'hero-title': { desktop: { x: 101, y: 0, width: 100 } } }, { 'hero-title': { desktop: { x: 0, y: 0, width: 101 } } }, { 'hero-title': { desktop: { x: 0, y: 0, width: 50, extra: 1 } } }]) {
   assert.equal(validContent({ ...content, homeVisual: value }), false, 'reject invalid visual layout');
 }
@@ -33,7 +36,6 @@ assert.equal(validContent(content), false, 'reject injected selectors');
 assert.equal(validContent({ ...content, homeVisual: { 'services-title': { desktop: { x: 10, y: 0, width: 80 } } } }), true, 'individual existing element');
 assert.equal(validContent({ ...content, homeVisual: { 'services-title': { desktop: { x: 0, y: 0, width: 80, minHeight: 120 } } } }), true, 'minimum height');
 assert.equal(validContent({ ...content, homeVisual: { 'services-title': { desktop: { x: 0, y: 0, width: 80, minHeight: 1001 } } } }), false, 'reject excessive height');
-console.log('home sections validation: PASS');
 const element = { id: 'element-1', type: 'button', idText: 'Tombol', enText: 'Button', url: '#faq' };
 content.homeVisual = { 'element:element-1': { desktop: { x: 0, y: 0, width: 80 } } };
 content.homeSections = [{ ...block, elements: [element] }];
@@ -42,3 +44,8 @@ for (const bad of [{...element, url: 'javascript:alert(1)'}, {...element, type: 
   assert.equal(validContent({ ...content, homeSections: [{...block, elements: [bad]}] }), false);
 }
 assert.equal(validContent({ ...content, homeSections: [{...block, elements: [{...element, type: 'image', url: '/uploads/' + 'a'.repeat(64) + '.png'}]}] }), true);
+// An editable block body must not style or select its child text widgets.
+assert.ok(visualSelector('text:abc-123:body').includes(':not([data-home-element])'));
+assert.ok(validContent({ ...defaults, id: { ...defaults.id, needsTitle: 'Panduan', contactTitle: 'Kontak', projects: 'Proyek' } }));
+assert.ok(!validContent({ ...defaults, en: { ...defaults.en, projects: ' ' } }));
+console.log('home sections validation: PASS');
