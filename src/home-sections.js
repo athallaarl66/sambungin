@@ -1,3 +1,7 @@
+import { validDestination } from './project-links.js';
+
+export const extraCopy = ['projects', 'needsTitle', 'needsIntro', 'contactTitle', 'contactText', 'cta', 'explore', 'ctaNote'];
+
 // Selectors are fixed in code; persisted content never becomes CSS selectors.
 export const visualTargets = {
   'hero-title': '.hero-content h1', 'hero-lead': '.hero-content .lead', 'hero-actions': '.hero-cta', 'hero-note': '.hero-note',
@@ -8,13 +12,13 @@ export const visualTargets = {
   'hero-primary': '.hero-cta .button-primary', 'hero-secondary': '.hero-cta .hero-action',
   'services-title': '#services-title', 'services-description': '.services-grid > div > p',
   'guide-title': '#demo-title', 'guide-description': '.demo-intro > p',
-  'faq-title': '#faq-title', 'contact-title': '#contact-title', 'contact-description': '.footer-main > p', 'contact-button': '.footer-cta',
+  'faq-title': '#faq-title', 'contact-title': '#contact-title', 'contact-description': '.footer-main > p:not(.footer-mail)', 'contact-button': '.footer-cta',
   'footer-content': '.footer-main', 'footer-rail': '.footer-rail', 'navigation': '.site-nav',
 };
 export function visualSelector(id) {
   if (Object.hasOwn(visualTargets, id)) return visualTargets[id];
   const match = /^text:([a-zA-Z0-9-]{1,100}):(title|body)$/.exec(id);
-  if (match) return `[data-home-block="${match[1]}"] ${match[2] === 'title' ? 'h2' : 'p'}`;
+  if (match) return `[data-home-block="${match[1]}"] ${match[2] === 'title' ? 'h2' : 'p:not([data-home-element])'}`;
   const element = /^element:([a-zA-Z0-9-]{1,100})$/.exec(id);
   return element ? `[data-home-element="${element[1]}"]` : null;
 }
@@ -32,7 +36,11 @@ export function visualCss(value) {
   return ['desktop', 'mobile'].map((device) => {
     const rules = Object.entries(value).flatMap(([id, devices]) => {
       const box = devices[device];
-      return box ? [`${visualSelector(id)} { position: relative; left: ${box.x}%; top: ${box.y}px; width: ${box.width}%; max-width: ${box.width}%; ${box.minHeight ? `min-height: ${box.minHeight}px;` : ''} }`] : [];
+      if (!box) return [];
+      const position = id === 'navigation'
+        ? `position: sticky; top: 0; translate: ${box.x}vw ${box.y}px;`
+        : `position: relative; left: ${box.x}%; top: ${box.y}px;`;
+      return [`:is(${visualSelector(id)}) { ${position} width: ${box.width}%; max-width: ${box.width}%; ${box.minHeight ? `min-height: ${box.minHeight}px;` : ''} }`];
     }).join('\n');
     return `@media (${device === 'mobile' ? 'max' : 'min'}-width: ${device === 'mobile' ? '48rem' : '48.001rem'}) { ${rules} }`;
   }).join('\n');
@@ -67,7 +75,7 @@ export function validHomeSections(sections) {
       if (!exact(element, ['id', 'type', 'idText', 'enText', 'url']) || typeof element.id !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(element.id) || ids.has(element.id)) return false;
       ids.add(element.id);
       return ['text', 'image', 'button'].includes(element.type) && ['idText', 'enText'].every((key) => typeof element[key] === 'string' && element[key].length <= 2000)
-        && typeof element.url === 'string' && element.url.length <= 500 && (element.url === '' || (element.type === 'image' ? /^\/uploads\/[a-f0-9]{64}\.(png|jpg|webp)$/.test(element.url) : /^(https?:\/\/[^\s]+|#[a-zA-Z0-9_-]+)$/i.test(element.url)));
+        && typeof element.url === 'string' && element.url.length <= 500 && (element.url === '' || (element.type === 'image' ? /^\/uploads\/[a-f0-9]{64}\.(png|jpg|webp)$/.test(element.url) : validDestination(element.url) || /^#[a-zA-Z0-9_-]+$/.test(element.url)));
     }))) return false;
     if (Object.hasOwn(section, 'elements') && !Array.isArray(section.elements)) return false;
     ids.add(section.id);

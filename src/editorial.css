@@ -6,8 +6,10 @@
 @font-face { font-family: 'Old Standard TT'; src: url('../web-assets/old-standard-tt-italic-400.woff2') format('woff2'); font-style: italic; font-weight: 400; font-display: swap; }
 
 .home-text { padding: clamp(3rem, 8vw, 7rem) clamp(1rem, 5vw, 4rem); overflow-wrap: anywhere; }
-.home-text--light { background: #f4f4f4; color: #111; }
-.home-text--dark { background: #171717; color: #fff; }
+.home-text--light { background: var(--paper); color: var(--ink); --focus: var(--ink); color-scheme: light; }
+.home-text--dark { background: var(--ground); color: var(--white); }
+.home-text > div > * + * { margin-top: 1.25rem; }
+.home-text .line-link { max-width: 100%; text-decoration-color: currentColor; }
 .home-text p { white-space: pre-wrap; }
 
 :root {

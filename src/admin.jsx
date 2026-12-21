@@ -3,8 +3,9 @@ import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { Textarea } from './components/ui/textarea';
 import './admin.css';
+import { maxLinks, projectLinks, validDestination, validLink } from './project-links.js';
 import HomeSectionsEditor from './HomeSectionsEditor.jsx';
-import { validHomeSections } from './home-sections.js';
+import { extraCopy, validHomeSections } from './home-sections.js';
 import { defaults, labels as defaultLabels } from './content.js';
 
 const limits = { heroTitle: 200, heroLead: 2000, servicesTitle: 200, servicesIntro: 2000 };
@@ -14,7 +15,7 @@ const panels = {
   services: { title: 'Layanan', desc: 'Daftar layanan yang tampil di bagian Layanan.' },
   showcase: { title: 'Showcase', desc: 'Proyek yang tampil di slider showcase beserta deskripsi lengkap, foto, dan stack teknologinya.' },
   faq: { title: 'SEO & FAQ', desc: 'Meta title, meta description, dan pertanyaan yang sering diajukan di halaman depan.' },
-  blocks: { title: 'Blok halaman', desc: 'Kelola blok teks tambahan dan pratinjau tampilannya.' },
+  blocks: { title: 'Editor visual', desc: 'Pilih elemen di pratinjau untuk mengeditnya.' },
   accounts: { title: 'Akun CMS', desc: 'Kelola akses ke content studio.' },
 };
 
@@ -32,7 +33,6 @@ function normalizeContent(data) {
   next.showcase = (next.showcase || []).map((item) => ({
     ...item,
     stack: Array.isArray(item.stack) ? item.stack : [],
-    url: typeof item.url === 'string' ? item.url : '',
     gallery: Array.isArray(item.gallery) ? item.gallery : [],
     idText: { title: '', caption: '', description: '', ...(item.idText || {}) },
     enText: { title: '', caption: '', description: '', ...(item.enText || {}) },
@@ -72,9 +72,45 @@ function errorMessage(error, operation = '') {
   return 'Tidak bisa terhubung atau menyimpan. Pastikan server CMS berjalan, lalu coba lagi.';
 }
 
-function Field({ label, value, onChange, maxLength = 2000, multiline = false }) {
+function Field({ label, value, onChange, maxLength = 2000, multiline = false, required = true }) {
   const Tag = multiline ? Textarea : Input;
-  return <label className="cms-field"><span>{label}</span><Tag value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxLength} required /></label>;
+  return <label className="cms-field"><span>{label}</span><Tag value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxLength} required={required} /></label>;
+}
+
+function ProjectLinks({ item, onChange }) {
+  const links = projectLinks(item);
+  const move = (index, to) => {
+    const next = [...links];
+    next.splice(to, 0, ...next.splice(index, 1));
+    onChange(next);
+  };
+  return <section className="cms-links" aria-label="Tautan proyek">
+    <div className="cms-section-heading">
+      <div><h3>Tautan proyek</h3><p>Hanya di halaman detail. Tautan pertama jadi tombol utama.</p></div>
+      <Button type="button" disabled={links.length >= maxLinks} onClick={() => onChange([...links, { id: crypto.randomUUID(), label: '', url: '' }])}>Tambah tautan</Button>
+    </div>
+    {links.map((link, index) => {
+      const edit = (fields) => onChange(links.map((entry) => entry.id === link.id ? { ...entry, ...fields } : entry));
+      const valid = validDestination(link.url);
+      return <div className="cms-link-row" key={link.id}>
+        <label className="cms-field"><span>Label {index + 1}</span>
+          <Input value={link.label} maxLength={60} placeholder="Demo" aria-invalid={!link.label.trim()} onChange={(e) => edit({ label: e.target.value })} />
+          {!link.label.trim() && <small>Isi nama tautan.</small>}
+        </label>
+        <label className="cms-field"><span>URL {index + 1}</span>
+          <Input value={link.url} type="url" maxLength={500} placeholder="https://contoh.com" aria-invalid={!valid} onChange={(e) => edit({ url: e.target.value.trim() })} />
+          {!valid && <small>Gunakan URL lengkap http:// atau https:// tanpa kredensial.</small>}
+        </label>
+        <div className="cms-tools">
+          <Button type="button" disabled={!index} aria-label={`Naikkan tautan ${index + 1}`} onClick={() => move(index, index - 1)}>Naik</Button>
+          <Button type="button" disabled={index === links.length - 1} aria-label={`Turunkan tautan ${index + 1}`} onClick={() => move(index, index + 1)}>Turun</Button>
+          <Button type="button" aria-label={`Hapus tautan ${index + 1}`} onClick={() => {
+            if (!link.url || window.confirm(`Hapus tautan ${link.label || link.url}?`)) onChange(links.filter((entry) => entry.id !== link.id));
+          }}>Hapus</Button>
+        </div>
+      </div>;
+    })}
+  </section>;
 }
 
 function StackInput({ value, onChange }) {
@@ -264,16 +300,30 @@ export default function Admin() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail) || contactEmail.length > 254) {
       setPanel('hero'); setError('Email kontak tidak valid. Gunakan format nama@domain.com.'); return;
     }
+    const payload = structuredClone(data);
     for (const locale of ['id', 'en']) {
-      const content = data[locale];
+      const content = payload[locale];
+      for (const key of extraCopy) {
+        if (!content[key]?.trim()) delete content[key];
+      }
       if (Object.keys(limits).some((key) => !content[key].trim()) || content.services.some((item) => !item.title.trim() || !item.description.trim())) {
-        setLanguage(locale); setError(`Lengkapi judul, deskripsi, dan layanan pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
+        setPanel(!content.heroTitle.trim() || !content.heroLead.trim() ? 'hero' : 'services'); setLanguage(locale); setError(`Lengkapi judul, deskripsi, dan layanan pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
       }
       if (!content.metaTitle.trim() || !content.metaDescription.trim() || !content.faqTitle.trim()) {
-        setLanguage(locale); setError(`Lengkapi meta title, meta description, dan judul FAQ pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
+        setPanel('faq'); setLanguage(locale); setError(`Lengkapi meta title, meta description, dan judul FAQ pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
       }
       if (content.faq.some((entry) => !entry.q.trim() || !entry.a.trim())) {
-        setLanguage(locale); setError(`Lengkapi pertanyaan dan jawaban FAQ pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
+        setPanel('faq'); setLanguage(locale); setError(`Lengkapi pertanyaan dan jawaban FAQ pada bahasa ${locale === 'id' ? 'Indonesia' : 'English'}.`); return;
+      }
+    }
+    for (const [index, project] of data.showcase.entries()) {
+      const link = projectLinks(project).findIndex((entry) => !validLink(entry));
+      const locale = ['id', 'en'].find((key) => !project[`${key}Text`].title.trim() || !project[`${key}Text`].caption.trim());
+      if (link !== -1 || locale) {
+        setPanel('showcase');
+        setError(`Proyek ${index + 1}: ` + (link !== -1 ? `periksa label dan URL tautan ${link + 1}.` : `lengkapi judul dan deskripsi singkat (${locale.toUpperCase()}).`));
+        requestAnimationFrame(() => document.querySelectorAll('.cms-project')[index]?.querySelector('[aria-invalid="true"], :invalid')?.focus());
+        return;
       }
     }
     if (data.showcase.some((item) => item.stack.some((tag) => !tag.trim() || tag.length > 40))) {
@@ -284,7 +334,7 @@ export default function Admin() {
     }
     setBusy(true);
     try {
-      const saved = await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken, 'If-Match': version }, body: JSON.stringify({ ...data, contactEmail }), returnVersion: true });
+      const saved = await request('/api/content', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': session.csrfToken, 'If-Match': version }, body: JSON.stringify({ ...payload, contactEmail }), returnVersion: true });
       setData(normalizeContent(saved.body)); setVersion(saved.version); setDirty(false); setNotice('Konten disimpan. Muat ulang website untuk melihat perubahan.');
     } catch (e) {
       if (e.status === 412) setError('Konten sudah diubah di tempat lain. Salin perubahan ini sebelum memuat ulang halaman.');
@@ -383,10 +433,10 @@ export default function Admin() {
   const meta = panels[activePanel];
   const localeServices = data[language].services;
   const nav = [['hero', 'Hero'], ['services', 'Layanan', localeServices.length], ['showcase', 'Showcase', data.showcase.length], ['faq', 'SEO & FAQ', data[language].faq.length]];
-  nav.push(['blocks', 'Blok halaman', (data.homeSections || []).length]);
+  nav.push(['blocks', 'Editor visual']);
   if (session.role === 'super_admin') nav.push(['accounts', 'Akun CMS', users.length]);
 
-  return <main className="cms cms-app">
+  return <main className={`cms cms-app${activePanel === 'blocks' ? ' cms-building' : ''}`}>
     <div className="cms-shell">
       <aside className="cms-sidebar">
         <div className="cms-brand"><a href="/" aria-label="Buka website Sambung">SAMBUNG</a><span>Content studio</span></div>
@@ -436,7 +486,7 @@ export default function Admin() {
           </form>
         </section> : <form id="cms-form" onSubmit={save} className="cms-editor">
           <fieldset disabled={busy} className="cms-editor-fields">
-            {activePanel === 'blocks' && <HomeSectionsEditor data={data} language={language} update={update} chooseImage={chooseImage} />}
+            {activePanel === 'blocks' && <HomeSectionsEditor data={data} language={language} update={update} chooseImage={chooseImage} busy={busy} openPanel={setPanel} />}
             {activePanel === 'hero' && <section className="cms-panel" aria-label="Hero">
               <Field label="Judul utama" value={data[language].heroTitle} maxLength={limits.heroTitle} onChange={(value) => update((next) => { next[language].heroTitle = value; })} />
               <Field label="Deskripsi utama" value={data[language].heroLead} maxLength={limits.heroLead} multiline onChange={(value) => update((next) => { next[language].heroLead = value; })} />
@@ -482,8 +532,8 @@ export default function Admin() {
 
             {activePanel === 'showcase' && <section className="cms-panel" aria-label="Showcase">
               <div className="cms-section-heading">
-                <div><h2>Daftar proyek ({data.showcase.length})</h2><p>Isi judul dan caption dalam dua bahasa. Stack tampil sebagai chip di bawah deskripsi showcase.</p></div>
-                <Button type="button" onClick={() => update((next) => next.showcase.push({ id: crypto.randomUUID(), image: '', year: '', idText: { title: '', caption: '', description: '' }, enText: { title: '', caption: '', description: '' }, stack: [], url: '', gallery: [] }))} disabled={busy || data.showcase.length >= 100}>Tambah proyek</Button>
+                <div><h2>Daftar proyek ({data.showcase.length})</h2><p>Isi judul dan deskripsi singkat dalam dua bahasa. Gambar dan tautan opsional.</p></div>
+                <Button type="button" onClick={() => update((next) => next.showcase.push({ id: crypto.randomUUID(), image: '', year: '', idText: { title: '', caption: '', description: '' }, enText: { title: '', caption: '', description: '' }, stack: [], links: [], gallery: [] }))} disabled={busy || data.showcase.length >= 100}>Tambah proyek</Button>
               </div>
               {data.showcase.length === 0 && <p className="cms-empty">Belum ada proyek. Klik "Tambah proyek" untuk mulai.</p>}
               {data.showcase.map((item, index) => <article className="cms-project" key={item.id}>
@@ -502,14 +552,17 @@ export default function Admin() {
                   </div>
                 </div>
                 <label className="cms-field"><span>Tahun / label singkat</span><Input value={item.year} maxLength={20} placeholder="2025" onChange={(e) => update((next) => { next.showcase[index].year = e.target.value; })} /></label>
-                <label className="cms-field"><span>URL website (opsional)</span><Input value={item.url || ''} maxLength={500} placeholder="https://contoh.com" onChange={(e) => update((next) => { next.showcase[index].url = e.target.value; })} /></label>
+                <ProjectLinks item={item} onChange={(links) => update((next) => {
+                  next.showcase[index].links = links;
+                  delete next.showcase[index].url;
+                })} />
                 <StackInput value={item.stack} onChange={(stack) => update((next) => { next.showcase[index].stack = stack; })} />
                 <div className="cms-locale-grid">
                   {['id', 'en'].map((locale) => <fieldset key={locale}>
                     <legend>{locale === 'id' ? 'Indonesia' : 'English'}</legend>
                     <Field label="Judul" value={item[`${locale}Text`].title} maxLength={200} onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].title = value; })} />
                     <Field label="Deskripsi singkat / promo" value={item[`${locale}Text`].caption} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].caption = value; })} />
-                    <Field label="Deskripsi lengkap (halaman detail)" value={item[`${locale}Text`].description || ''} maxLength={4000} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].description = value; })} />
+                    <Field label="Deskripsi lengkap (opsional)" required={false} value={item[`${locale}Text`].description || ''} maxLength={4000} multiline onChange={(value) => update((next) => { next.showcase[index][`${locale}Text`].description = value; })} />
                   </fieldset>)}
                 </div>
                 <div className="cms-gallery">

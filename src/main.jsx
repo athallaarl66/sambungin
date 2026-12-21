@@ -6,7 +6,8 @@ import DepthCarousel from "./components/DepthCarousel.jsx";
 import CardNav from "./components/CardNav.jsx";
 import symbol from "../web-assets/sambung-symbol-dark.png";
 import { defaults, labels } from "./content.js";
-import { defaultHomeLayout, validHomeLayout, validHomeSections, visualCss } from "./home-sections.js";
+import { extraCopy, defaultHomeLayout, validHomeLayout, validHomeSections, visualCss } from "./home-sections.js";
+import { projectLinks, validLink } from "./project-links.js";
 import HomeTextSection from "./HomeTextSection.jsx";
 import "./editorial.css";
 import "./experience.css";
@@ -185,15 +186,8 @@ function Hero() {
   const content = useContent();
   const contactEmail = content.contactEmail || DEFAULT_CONTACT_EMAIL;
   const contactHref = contactHrefFor(contactEmail);
-  const [reducedMotion, setReducedMotion] = useState(
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = (event) => setReducedMotion(event.matches);
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  }, []);
+  const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reducedMotion = reduce || content.preview;
   return (
     <section className="hero" aria-labelledby="judul">
       <div className="hero-field" aria-hidden="true">
@@ -221,7 +215,7 @@ function Hero() {
         />
       </div>
       <div className="hero-content shell">
-        {reducedMotion ? (
+        {reducedMotion || /\S{18}/.test(content.heroTitle) ? (
           <h1 id="judul">{content.heroTitle}</h1>
         ) : (
           <BlurText
@@ -237,7 +231,7 @@ function Hero() {
             stepDuration={0.4}
           />
         )}
-        {reducedMotion ? (
+        {reducedMotion || /\S{26}/.test(content.heroLead) ? (
           <p className="lead">{content.heroLead}</p>
         ) : (
           <BlurText
@@ -335,6 +329,7 @@ function Showcase({ projects }) {
     () => projects.filter((item) => item.image),
     [projects],
   );
+  const withoutCover = projects.filter((item) => !item.image);
   const slides = React.useMemo(
     () =>
       visual.map((item) => ({
@@ -351,8 +346,7 @@ function Showcase({ projects }) {
   const index = Math.min(active, Math.max(0, visual.length - 1));
   const current = visual[index];
   const currentText = current?.[`${language}Text`] || {};
-  const longCopy =
-    (currentText.description || "").trim() || currentText.caption || "";
+  const summary = currentText.caption || currentText.description || "";
   useEffect(() => {
     if (active >= visual.length) setActive(0);
   }, [active, visual.length]);
@@ -373,26 +367,8 @@ function Showcase({ projects }) {
       </div>
       {projects.length === 0 ? (
         <p className="showcase-empty">{t.empty}</p>
-      ) : visual.length === 0 ? (
-        <div className="showcase-list">
-          {projects.map((item) => (
-            <article className="showcase-item" key={item.id}>
-              <div className="showcase-placeholder">{t.noImage}</div>
-              <div className="showcase-meta">
-                <p>{item.year}</p>
-                <h3>{item[`${language}Text`]?.title}</h3>
-                <p>{item[`${language}Text`]?.caption}</p>
-                <a
-                  className="line-link"
-                  href={`/showcase/${encodeURIComponent(item.id)}`}
-                >
-                  {t.viewDetail} <Arrow />
-                </a>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
+      ) : null}
+      {visual.length > 0 && (
         <>
           <div className="showcase-stage">
             <DepthCarousel
@@ -438,7 +414,7 @@ function Showcase({ projects }) {
               </span>
             </p>
             <h3>{currentText.title}</h3>
-            <p className="showcase-caption">{longCopy}</p>
+            <p className="showcase-caption">{summary}</p>
             {current?.stack?.length > 0 && (
               <div className="showcase-stack">
                 <span className="label">{t.stackLabel}</span>
@@ -470,12 +446,26 @@ function Showcase({ projects }) {
           </div>
         </>
       )}
+      {withoutCover.length > 0 && (
+        <ul className="showcase-list">
+          {withoutCover.map((item) => (
+            <li key={item.id}>
+              <a href={`/showcase/${encodeURIComponent(item.id)}`}>
+                <span>{item.year}</span>
+                <div><h3>{item[`${language}Text`].title}</h3><p>{item[`${language}Text`].caption}</p></div>
+                <span>{t.viewDetail} <Arrow /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 function ProjectPage({ id, loaded, projects }) {
   const { language, t } = useLanguage();
+  const showWork = useContent().homeLayout.some((section) => section.id === 'showcase' && section.visible);
   const item = projects.find((entry) => entry.id === id);
   const text = item?.[`${language}Text`] || {};
   const title = text.title || item?.enText?.title || "";
@@ -489,14 +479,15 @@ function ProjectPage({ id, loaded, projects }) {
   if (!item)
     return (
       <section className="project-page shell section">
-        <a className="project-back" href="/#showcase">
-          <span aria-hidden="true">←</span> {t.backToShowcase}
+        <a className="project-back" href={showWork ? "/#showcase" : "/"}>
+          <span aria-hidden="true">←</span> {showWork ? t.backToShowcase : (language === "id" ? "Beranda" : "Home")}
         </a>
         <h1>{t.projectNotFound}</h1>
         <p className="project-long">{t.projectNotFoundText}</p>
       </section>
     );
 
+  const links = projectLinks(item, t.visitSite).filter(validLink);
   const description = (text.description || "").trim() || text.caption || "";
   const gallery = Array.isArray(item.gallery)
     ? item.gallery.filter(Boolean)
@@ -506,8 +497,8 @@ function ProjectPage({ id, loaded, projects }) {
       className="project-page shell section"
       aria-labelledby="project-title"
     >
-      <a className="project-back" href="/#showcase">
-        <span aria-hidden="true">←</span> {t.backToShowcase}
+      <a className="project-back" href={showWork ? "/#showcase" : "/"}>
+        <span aria-hidden="true">←</span> {showWork ? t.backToShowcase : (language === "id" ? "Beranda" : "Home")}
       </a>
       <header className="project-head">
         <div className="project-meta">
@@ -524,16 +515,14 @@ function ProjectPage({ id, loaded, projects }) {
           )}
         </div>
         <h1 id="project-title">{title}</h1>
-        {item.url && (
+        {links.length > 0 && (
           <div className="project-actions">
-            <a
-              className="button-primary"
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t.visitSite} <span aria-hidden="true">↗</span>
-            </a>
+            {links.map((link, index) => (
+              <a key={link.id} className={index ? "line-link" : "button-primary"}
+                href={link.url} target="_blank" rel="noopener noreferrer">
+                <span>{link.label}</span> <Arrow />
+              </a>
+            ))}
           </div>
         )}
       </header>
@@ -620,7 +609,11 @@ function App() {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
-  const t = labels[language];
+  const t = React.useMemo(() => {
+    const copy = { ...labels[language] };
+    for (const key of extraCopy) copy[key] = data[language]?.[key] || copy[key];
+    return copy;
+  }, [language, data]);
   const setLanguage = (value) => {
     changeLanguage(value);
     try {
@@ -713,6 +706,7 @@ function App() {
       setLoaded(true);
     };
     window.addEventListener('message', receive);
+    window.parent.postMessage({ type: 'sambung-ready' }, window.location.origin);
     return () => window.removeEventListener('message', receive);
   }, [preview]);
   useEffect(() => {
@@ -768,7 +762,7 @@ function App() {
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>
       <ContentContext.Provider
-        value={{ ...(data[language] ?? defaults[language]), contactEmail, homeLayout: layout }}
+        value={{ ...(data[language] ?? defaults[language]), contactEmail, preview, homeLayout: layout }}
       >
         {!projectId && <style>{visualCss(data.homeVisual || {})}</style>}
         {failed && (
