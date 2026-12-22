@@ -4,12 +4,11 @@ export const extraCopy = ['projects', 'needsTitle', 'needsIntro', 'contactTitle'
 
 // Selectors are fixed in code; persisted content never becomes CSS selectors.
 export const visualTargets = {
-  'hero-title': '.hero-content h1', 'hero-lead': '.hero-content .lead', 'hero-actions': '.hero-cta', 'hero-note': '.hero-note',
+  'hero-title': '.hero-content h1',
   'showcase-heading': '.showcase-head', 'showcase-content': '.showcase-stage, .showcase-list, .showcase-empty', 'showcase-detail': '.showcase-detail',
   'services-intro': '.services-grid > div', 'services-list': '.service-list',
   'guide-intro': '.demo-intro', 'guide-content': '.needs-guide',
   'faq-heading': '.faq-grid > div:first-child', 'faq-content': '.faq-list',
-  'hero-primary': '.hero-cta .button-primary', 'hero-secondary': '.hero-cta .hero-action',
   'services-title': '#services-title', 'services-description': '.services-grid > div > p',
   'guide-title': '#demo-title', 'guide-description': '.demo-intro > p',
   'faq-title': '#faq-title', 'contact-title': '#contact-title', 'contact-description': '.footer-main > p:not(.footer-mail)', 'contact-button': '.footer-cta',

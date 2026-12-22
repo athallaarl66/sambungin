@@ -2,7 +2,7 @@
 
 Company profile site and CMS in one project.
 
-- `/` public site (React 19 + Vite 8, React Bits BlurText, shadcn/ui in admin)
+- `/` public site (React 19 + Vite 8, plain CSS, shadcn/ui in admin)
 - `/admin` CMS, login required
 - `/api/*` backend API, `/uploads/*` uploaded images
 
@@ -45,9 +45,12 @@ The same handler runs locally and on Cloudflare, so behaviour matches.
 
 ## Showcase & project detail
 
-- The homepage Showcase uses React Bits `DepthCarousel` with CMS items (cover image, year, bilingual short caption, bilingual long description, optional live URL, stack chips).
-- Below the carousel the active item shows its short/full copy and a `Lihat detail proyek` button to `/showcase/<id>`.
+- The homepage Showcase uses stacked editorial spreads: each CMS item alternates a large project cover plate with a spec panel (year, counter, caption, stack, `Lihat detail proyek`), with generous spacing and scroll-reveal animation. No carousel/autoplay.
+- Page pacing uses Lenis smooth scrolling (disabled in CMS preview and reduced motion), sticky services intro with active-row tracking, a service marquee ticker, and IntersectionObserver fade-up reveals.
+- The homepage header is a plain fixed brand + hamburger that opens a full-screen menu (links, language, contact). The hero shows a centered title over the interactive MicroSlats WebGL background (no logo/description); pointer interaction is disabled inside CMS preview iframes and the intro animation is disabled.
+- CMS item fields: cover image, year, bilingual short caption, bilingual long description, optional live URL, stack, and gallery.
 - `/showcase/<id>` is a public SPA detail page (static assets SPA fallback, data from `/api/content`) with full long description, stack, optional website button, cover image, and gallery of full website photos.
+- Design direction, references, and layout notes live in `DESIGN.md` and `design-references.md`.
 - CMS **Showcase** fields per project: main image (crop 16:10), gallery up to 12 photos (crop 16:10), year, optional website URL, stack, and Indonesian/English title, short caption, long description (max 4000 chars).
 - Content validation allows optional `url`, `gallery`, and `idText`/`enText.description` while staying backward compatible with older saved items.
 

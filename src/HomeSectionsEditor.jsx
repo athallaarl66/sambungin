@@ -7,9 +7,7 @@ import { labels } from './content.js';
 const names = { hero: 'Hero', showcase: 'Showcase', services: 'Layanan', guide: 'Panduan', faq: 'FAQ' };
 
 const fields = {
-  'hero-title': ['Judul utama', 'heroTitle', 200], 'hero-lead': ['Deskripsi utama', 'heroLead'],
-  'hero-actions': ['Grup tombol'], 'hero-note': ['Catatan kontak', 'ctaNote'],
-  'hero-primary': ['Tombol kontak', 'cta'], 'hero-secondary': ['Tautan showcase', 'explore'],
+  'hero-title': ['Judul utama', 'heroTitle', 200],
   'showcase-heading': ['Judul showcase', 'projects'], 'showcase-content': ['Daftar proyek'], 'showcase-detail': ['Ringkasan proyek'],
   'services-intro': ['Pengantar layanan'], 'services-title': ['Judul layanan', 'servicesTitle', 200],
   'services-description': ['Deskripsi layanan', 'servicesIntro'], 'services-list': ['Daftar layanan'],
