@@ -55,7 +55,6 @@ function SiteNav() {
   const { language, setLanguage, t } = useLanguage();
   const content = useContent();
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const isProject = window.location.pathname.startsWith("/showcase/");
   const route = isProject ? "/#" : "#";
   const homeHref = "/";
@@ -69,12 +68,6 @@ function SiteNav() {
     [`${route}kontak`, t.contact],
   ];
   const mainLabel = language === "id" ? "Navigasi utama" : "Main navigation";
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
   useEffect(() => {
     if (!open) return undefined;
     const lenis = window.__sambungLenis;
@@ -94,7 +87,7 @@ function SiteNav() {
   return (
     <>
       <header
-        className={`site-nav${scrolled ? " is-scrolled" : ""}`}
+        className="site-nav"
         id="awal"
         data-open={open ? "true" : undefined}
       >
@@ -107,7 +100,6 @@ function SiteNav() {
             }
           >
             <img src={symbol} alt="" width="32" height="32" />
-            <span className="nav-wordmark">Sambung</span>
           </a>
           <button
             className="site-menu-toggle"
@@ -255,7 +247,7 @@ function Hero() {
         <div className="hero-content shell">
           <h1 id="judul">
             {titleHead}
-            {titleHead && titleTail ? " " : ""}
+            {titleHead && titleTail ? <br /> : null}
             {titleTail ? <em>{titleTail}</em> : null}
           </h1>
           <a className="hero-scroll mono" href={nextAnchor}>
@@ -285,10 +277,6 @@ function NeedsGuide({ chapter }) {
         <p>{t.needsIntro}</p>
       </div>
       <div className="needs-guide" data-reveal style={{ "--reveal-delay": "100ms" }}>
-        <div className="guide-head mono" aria-hidden="true">
-          <span>{t.guideConditionLabel}</span>
-          <span>{t.guideApproachLabel}</span>
-        </div>
         <ol className="guide-list">
           {t.needsOptions.map((option, index) => {
             const conversation = `${option.service} — ${option.label}`;
@@ -299,6 +287,7 @@ function NeedsGuide({ chapter }) {
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <div className="guide-condition">
+                  <span className="guide-mobile-label">{t.guideConditionLabel}</span>
                   <h3>{option.label}</h3>
                 </div>
                 <span className="guide-connector" aria-hidden="true">
@@ -307,6 +296,7 @@ function NeedsGuide({ chapter }) {
                   </svg>
                 </span>
                 <div className="guide-approach">
+                  <span className="guide-mobile-label">{t.guideApproachLabel}</span>
                   <span className="guide-service mono">
                     <span className="signal" aria-hidden="true" />
                     {option.service}
@@ -647,10 +637,20 @@ function App() {
   });
   const preview = new URLSearchParams(window.location.search).get('cms-preview') === '1' && window.parent !== window;
   const structuredData = React.useRef(document.querySelector('script[type="application/ld+json"]')?.textContent);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   useEffect(() => {
-    if (preview) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, anchors: true });
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    if (preview || reducedMotion) return undefined;
+    const lenis = new Lenis({ lerp: 0.14, wheelMultiplier: 1, anchors: true });
+    if (document.body.style.overflow === "hidden") lenis.stop();
     let frame;
     const loop = (time) => {
       lenis.raf(time);
@@ -663,14 +663,13 @@ function App() {
       lenis.destroy();
       delete window.__sambungLenis;
     };
-  }, [preview]);
+  }, [preview, reducedMotion]);
   const [data, setData] = useState(defaults);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
-    if (preview) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    if (preview || reducedMotion) return undefined;
     if (!("IntersectionObserver" in window)) return undefined;
     const root = document.documentElement;
     root.classList.add("scroll-anim");
@@ -692,7 +691,7 @@ function App() {
       observer.disconnect();
       root.classList.remove("scroll-anim");
     };
-  }, [preview, loaded, data, language, projectId]);
+  }, [preview, reducedMotion, loaded, data, language, projectId]);
   const t = React.useMemo(() => {
     const copy = { ...labels[language] };
     for (const key of extraCopy) copy[key] = data[language]?.[key] || copy[key];
@@ -908,14 +907,6 @@ function App() {
             </div>
             <h2 id="contact-title">{t.contactTitle}</h2>
             <p>{t.contactText}</p>
-            <a
-              className="button-primary footer-cta"
-              href={whatsappHref(language)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t.cta} <Arrow />
-            </a>
             <div className="footer-contacts">
               <p className="footer-mail">{t.ctaNote}</p>
               <a
@@ -949,9 +940,6 @@ function App() {
               {t.backToTop} <span aria-hidden="true">↑</span>
             </a>
           </nav>
-          <div className="footer-wordmark" aria-hidden="true" data-reveal style={{ "--reveal-delay": "120ms" }}>
-            Sambung<span>.</span>
-          </div>
           <div className="footer-rail">
             <div className="footer-brand">
               <img src={symbol} alt="Sambung" width="36" height="36" />

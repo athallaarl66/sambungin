@@ -37,7 +37,7 @@ export function visualCss(value) {
       const box = devices[device];
       if (!box) return [];
       const position = id === 'navigation'
-        ? `position: sticky; top: 0; translate: ${box.x}vw ${box.y}px;`
+        ? `position: absolute; top: 0; translate: ${box.x}vw ${box.y}px;`
         : `position: relative; left: ${box.x}%; top: ${box.y}px;`;
       return [`:is(${visualSelector(id)}) { ${position} width: ${box.width}%; max-width: ${box.width}%; ${box.minHeight ? `min-height: ${box.minHeight}px;` : ''} }`];
     }).join('\n');

@@ -34,31 +34,31 @@ and reference sites behind this direction.
 
 | Role | Font | Weight | Mobile–desktop | Line height |
 | --- | --- | --- | --- | --- |
-| Display / hero | EB Garamond | 500 | 44–106 px | 0.98 |
-| Hero accent word | Old Standard TT Italic | 400 | 0.95em | 0.98 |
-| Section heading | EB Garamond | 500 | 36–64 px | 1.05 |
-| H3 / service title | League Spartan | 600 | 22–30 px | 1.15 |
+| Display / hero | EB Garamond | 500 | responsive | 0.98 |
+| Hero final word | Old Standard TT italic | 400 | 0.95em | inherited |
+| Showcase heading | League Spartan | 700 | 42–77 px | 0.95 |
+| Services, guide, FAQ and contact headings | League Spartan | 700 | varies by section | varies by section |
+| Project and service titles | League Spartan | 600 | varies by section | varies by section |
+| Other headings | EB Garamond | 500 | varies by section | varies by section |
 | Lead | Libre Franklin | 400 | 16–19 px | 1.65 |
 | Body / small | Libre Franklin | 400 / 500 | 14–16 px | 1.6–1.7 |
 | Editorial intro | Old Standard TT | 400 | 18–20 px | 1.6 |
-| Footer wordmark | EB Garamond | 500 | 58–248 px | 0.82 |
 | Labels, meta, indices | system monospace | 400 | 10–11 px | 1.4 |
 
-Gloock is no longer loaded or used; the hero and wordmark return to the previous EB Garamond
-display voice.
+The hero uses a serif title and italic final word, with an explicit line break between them.
 
 ## Layout and behavior
 
-- **Navigation**: plain fixed header over the hero (brand symbol + wordmark left, two-line
-  hamburger right; transparent until scrolled, then dark blur + hairline). No inline nav
+- **Navigation**: non-sticky header over the hero (brand symbol left, two-line
+  hamburger right). No inline nav
   links or language switch in the bar. The hamburger opens a full-screen overlay menu
   (`role="dialog"`, closes on Esc/link click, locks scroll + pauses Lenis): large EB Garamond
   numbered links (`01 Showcase`, `02 Layanan`, `03 Panduan`, `04 Kontak`), ID/EN switch,
   and contact email in the footer.
 - **Hero**: full-viewport dark section with the interactive MicroSlats field behind it
   (pointer-reactive fluid slats, cursor + click), opacity ~0.55 with bottom fade mask; no
-  logo, kicker, description, CTA, or right-side panel. Centered EB Garamond title only,
-  last word in Old Standard TT italic, balanced over two lines; subtle "Gulir ke bawah"
+  logo, kicker, description, CTA, or right-side panel. Centered EB Garamond title,
+  with an italic final word on a new line; subtle "Gulir ke bawah"
   cue bottom-right. MicroSlats has `intro={false}` and `interactive={!preview}`; reduced
   motion is handled by the component/CSS. Followed by a full-bleed service ticker
   (marquee) with editorial roman/italic labels, paused on hover.
@@ -73,31 +73,31 @@ display voice.
   row passing the viewport center. On mobile the layout stacks with all rows full ink.
 - **Needs guide (Panduan)**: chapter `03`, a **static editorial route sheet** — no radio
   buttons, no JS state, no selection interaction. Intro is a two-column editorial head
-  (title left, helper copy right). Below, one bordered sheet with a mono column header
-  (`Kondisi tim` / `Pendekatan awal`) and three full-width rows separated by hairlines.
-  Each row reads left to right: accent index (`01–03`), condition in EB Garamond, thin
+  (title left, helper copy right). Below, one bordered sheet with three full-width rows
+  separated by hairlines. Each row labels the situation and the suggested service.
+  Each row reads left to right: accent index (`01–03`), condition in League Spartan, thin
   connector arrow, approach block (Tiffany-dot service label in monospace + Libre Franklin
   description), and an outline WhatsApp button whose message is prefilled for that row's
   service + situation. A footnote bar holds the illustrative disclaimers. The section's
   only contact channel is WhatsApp (`wa.me/6289696100068`) — no email link there. On
-  screens below 58rem the header hides and each row stacks: index + condition, approach,
-  then a full-width WhatsApp button. All information stays visible at once, so there is
+  screens below 58rem each row stacks: index + condition, approach,
+  then a full-width WhatsApp button. The labels remain visible within each row.
+  All information stays visible at once, so there is
   no hidden panel or interaction cost.
 - **FAQ**: chapter `04`, numbered details rows with hairlines and plus/minus markers.
 - **Footer / contact**: chapter `05`, a balanced closing sheet: contact block (chapter
-  label, EB Garamond heading, helper copy, primary CTA linking to WhatsApp
-  `wa.me/6289696100068`, contact rows with `WhatsApp +62 896-9610-0068` and email) in a
-  restrained 2-column grid, then a hairline-bordered footer nav row (`01 Showcase` …
-  `04 FAQ` + "Kembali ke atas"), then a fit-to-width EB Garamond "Sambung." wordmark sized
-  with `clamp(3.35rem, 25.7vw, 23.4rem)` and a smaller Tiffany dot (`0.34em`), then the
-  rail with symbol, tagline, and copyright. Wordmark is full-width but no longer clipped
-  or competing as a second heading. The overlay menu footer also exposes WhatsApp and
+  label, League Spartan heading, helper copy, contact rows with `WhatsApp +62 896-9610-0068`
+  and email) in a restrained 2-column grid, then a hairline-bordered footer nav row (`01
+  Showcase` … `04 FAQ` + "Kembali ke atas"), then the rail with symbol, tagline, and
+  copyright. No separate footer CTA button and no giant wordmark; the contact rows and
+  overlay menu are the conversion points. The overlay menu footer also exposes WhatsApp and
   email links directly.
-- **Heavy-scroll layer**: Lenis smooth scrolling (`lerp 0.085`, `anchors: true`) on the
+- **Heavy-scroll layer**: Lenis smooth scrolling (`lerp 0.14`, `anchors: true`) on the
   public site; disabled in CMS preview and under `prefers-reduced-motion`. Elements marked
   `data-reveal` fade/translate up on first intersection via IntersectionObserver (root
-  gets `.scroll-anim` only when JS motion is active). No preloader/intro is shown; reduced
-  motion removes animation/marquee and keeps all content visible.
+  gets `.scroll-anim` only when JS motion is active). Project images use a restrained
+  crop reveal; other elements use a shorter fade and rise. No preloader/intro is shown.
+  Reduced motion disables smooth scrolling and reveals, including when changed while open.
 - **Admin preview**: `.hero-content`, `.showcase-*`, `.services-grid`, `.demo-intro`,
   `.needs-guide`, `.faq-*`, `.footer-*`, and `.site-nav` selectors stay available for the
   visual editor in `home-sections.js`.
