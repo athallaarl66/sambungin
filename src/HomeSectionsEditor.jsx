@@ -15,7 +15,7 @@ const fields = {
   'guide-description': ['Deskripsi panduan', 'needsIntro'], 'guide-content': ['Pilihan kebutuhan'],
   'faq-heading': ['Pengantar FAQ'], 'faq-title': ['Judul FAQ', 'faqTitle', 120], 'faq-content': ['Daftar FAQ'],
   'contact-title': ['Judul kontak', 'contactTitle'], 'contact-description': ['Deskripsi kontak', 'contactText'],
-  'contact-button': ['Tombol kontak bawah', 'cta'], 'footer-content': ['Kontak'], 'footer-rail': ['Identitas studio'], navigation: ['Navigasi'],
+  'footer-content': ['Kontak'], 'footer-rail': ['Identitas studio'], navigation: ['Navigasi'],
 };
 const widgets = { text: 'Teks', button: 'Tombol', image: 'Gambar' };
 const first = { hero: 'hero-title', showcase: 'showcase-heading', services: 'services-title', guide: 'guide-title', faq: 'faq-title' };
@@ -249,7 +249,7 @@ export default function HomeSectionsEditor({ data, language, update, chooseImage
       </> : <>
         <label className="cms-field"><span>Elemen terpilih</span>
           <select className="cms-select" value={selected} onChange={(event) => select(event.target.value)}>
-            {Object.keys(visualTargets).map((id) => <option key={id} value={id}>{fields[id][0]}</option>)}
+            {Object.keys(visualTargets).filter((id) => fields[id]).map((id) => <option key={id} value={id}>{fields[id][0]}</option>)}
             {sections.map((block) => <optgroup label={caption(block)} key={block.id}>
               <option value={`text:${block.id}:title`}>Judul blok</option><option value={`text:${block.id}:body`}>Isi blok</option>
               {block.elements?.map((entry, index) => <option value={`element:${entry.id}`} key={entry.id}>{widgets[entry.type]} {index + 1} · {entry[locale].slice(0, 25)}</option>)}

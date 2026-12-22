@@ -28,9 +28,9 @@ export const defaults = {
 export const labels = {
   id: {
     needsTitle: 'Belum yakin mulai dari mana?',
-    needsIntro: 'Tiga kondisi yang paling sering kami temui. Lihat pendekatan awalnya, lalu ceritakan kondisi tim Anda lewat WhatsApp.',
-    guideConditionLabel: 'Kondisi tim',
-    guideApproachLabel: 'Pendekatan awal',
+    needsIntro: 'Cari kondisi yang paling dekat dengan kebutuhan tim Anda. Lihat layanan yang bisa membantu, lalu diskusikan lewat WhatsApp.',
+    guideConditionLabel: 'Kondisi Anda',
+    guideApproachLabel: 'Layanan yang bisa membantu',
     needsNote: 'Ini panduan awal, bukan proyek klien atau integrasi yang sedang berjalan. Kebutuhan dan kelayakan dibahas bersama.',
     needsOptions: [
       { label: 'Butuh tempat kerja bersama untuk tim', service: 'Aplikasi web', description: 'Portal atau alat kerja internal dapat dirancang mengikuti alur dan kebutuhan tim.' },
@@ -64,9 +64,9 @@ export const labels = {
   },
   en: {
     needsTitle: 'Not sure where to start?',
-    needsIntro: 'Three situations we see most often. Find the initial approach, then tell us about your team on WhatsApp.',
-    guideConditionLabel: 'Team situation',
-    guideApproachLabel: 'Initial approach',
+    needsIntro: 'Find the situation closest to your team’s needs. See how we can help, then talk to us on WhatsApp.',
+    guideConditionLabel: 'Your situation',
+    guideApproachLabel: 'How we can help',
     needsNote: 'This is an initial guide, not a client project or a live integration. Scope and feasibility are discussed together.',
     needsOptions: [
       { label: 'Our team needs a shared workspace', service: 'Web applications', description: 'A portal or internal tool can be designed around your team’s workflow and needs.' },
